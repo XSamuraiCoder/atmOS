@@ -450,9 +450,26 @@ osSizeMenu_sameName:
 	inc	de
 	inc	hl
 	djnz	osSizeMenu_sameName
-	ld	a, ($D40000 + 66 * 640 + 316 * 2)	; inside row 0's card
-	inc	a
-	jr	z, osSizeMenu_isNew
+	; The OS can repaint its own row over our card without the highlight moving (down on a
+	; one program list). Its label covers (6, top + 4) of the highlighted row, where our card
+	; is blue ($2BDD): anything else there, and we draw again.
+	ld	a, (_os_size_menu_row)
+	ld	hl, $D40000 + 60 * 640 + 6 * 2
+	ld	de, 20 * 640
+	or	a, a
+	jr	z, osSizeMenu_probe
+osSizeMenu_probeRow:
+	add	hl, de
+	dec	a
+	jr	nz, osSizeMenu_probeRow
+osSizeMenu_probe:
+	ld	a, (hl)
+	cp	a, $DD
+	jr	nz, osSizeMenu_isNew
+	inc	hl
+	ld	a, (hl)
+	cp	a, $2B
+	jr	nz, osSizeMenu_isNew
 osSizeMenu_stillThere:
 	xor	a, a				; Z
 	ret

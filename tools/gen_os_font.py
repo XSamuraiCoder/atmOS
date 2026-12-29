@@ -21,6 +21,21 @@ def mirror(half):
     return half + half[::-1]
 
 
+# 8 pixels wide with two pixel stems, to the same 10 rows as the other capitals
+WIDE = {
+    "M": ["##....##", "###..###", "########", "########", "##.##.##", "##.##.##", "##....##",
+          "##....##", "##....##", "##....##"],
+    "W": ["##....##", "##....##", "##....##", "##....##", "##.##.##", "##.##.##", "########",
+          "########", "###..###", "##....##"],
+    # the face's bold N is nearly its H: this one has the whole diagonal
+    "N": ["##...##", "###..##", "###..##", "####.##", "##.#.##", "##.####", "##..###",
+          "##..###", "##...##", "##...##"],
+    # theta, which TI writes as "[" in program names: the face's zero would pass for it
+    "[": [".####.", "##..##", "##..##", "##..##", "######", "######", "##..##", "##..##",
+          "##..##", ".####."],
+}
+
+
 def size_glyphs():
     """The size column's characters: Pixel Operator Bold at its own size, so every pixel is as
     drawn, centred in the 14 rows of the OS's menu text. Returns {char: (advance, 14 rows)}.
@@ -47,14 +62,16 @@ def size_glyphs():
         # the font's own bold, one pixel bigger each way: one straight row is doubled, and in the
         # wide characters one column where they are emptiest
         body = [r[:8].ljust(8, ".") for r in rows[top:top + cap]]
+        wide = [r for r in rows[top:top + cap]]
         flat = [y for y in range(1, cap - 1) if body[y] in (body[y - 1], body[y + 1])]
         again = min(flat or [cap // 2], key=lambda y: abs(y - cap // 2))
         body.insert(again, body[again])
-        if ch != "." and ch != "1" and width < 8:
-            x = min(range(2, width - 2), key=lambda x: (sum(r[x] == "#" for r in body),
-                                                         abs(x - width / 2)))
-            body = [(r[:x] + r[x] + r[x:])[:8] for r in body]
-            width += 1
+        # never widened: doubling a column breaks diagonals (N came out as H). A character
+        # whose ink is wider than the 8 pixels a row holds is drawn by hand instead
+        if ch in WIDE:                          # also those the face draws unclearly
+            width, body = len(WIDE[ch][0]) + 1, [r.ljust(8, ".") for r in WIDE[ch]]
+        else:
+            assert not any("#" in r[8:] for r in wide), ch
         out[ch] = width, [blank] * above + body + [blank] * (HEIGHT - cap - 1 - above)
     return out
 
