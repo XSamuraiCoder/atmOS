@@ -13,6 +13,8 @@
 
 	.global	_asm_osTheme_clock
 	.global	_asm_osTheme_row
+	.global	_asm_osTheme_icon
+	.global	_asm_osTheme_char
 
 .equ	osTheme_vram, $D40000
 .equ	osTheme_row0, osTheme_vram + 59 * 640 + 150 * 2	; size column, first menu row
@@ -84,6 +86,7 @@ osTheme_digit:
 	jp	osTheme_glyph
 
 ; a = character (space to K) in the menu's size, drawn at de with the colours at ix
+_asm_osTheme_char:
 osTheme_char:
 	sub	a, ' '
 	ld	l, a
@@ -169,34 +172,9 @@ osTheme_artPixel:
 	inc	de
 	ret
 
-;--------------------------------------
-; the size column of one menu row
-; a = row (0-8), hl -> text (0 terminated), c = icon (0 none, 1-5)
-;--------------------------------------
-_asm_osTheme_row:
-	push	ix
-	push	hl			; the text
-	push	bc			; the icon
-	ld	hl, osTheme_row0
-	ld	de, osTheme_rowPitch
-	or	a, a
-	jr	z, osTheme_rowSet
-osTheme_rowDown:
-	add	hl, de
-	dec	a
-	jr	nz, osTheme_rowDown
-osTheme_rowSet:
-	ex	de, hl			; de = screen
-	pop	bc
-	ld	hl, osTheme_slot
-	add	hl, de
-	push	hl			; where the column ends
-	; the icon field: cleared (a real icon is two lines taller than the text), then the
-	; program's or app's own icon, else one for its type
-	ld	a, c
-	call	osTheme_clearField	; keeps a, de
-	or	a, a
-	jr	z, osTheme_fieldDone
+; the icon of kind a (1-5), or the item's own, on the row whose text starts at de. Keeps de.
+_asm_osTheme_icon:
+osTheme_icon:
 	ld	hl, (_os_size_menu_art)
 	ld	bc, 0
 	push	af
@@ -233,6 +211,37 @@ osTheme_drawIcon:
 	pop	hl
 	call	osTheme_art
 	pop	de
+	ret
+
+;--------------------------------------
+; the size column of one menu row
+; a = row (0-8), hl -> text (0 terminated), c = icon (0 none, 1-5)
+;--------------------------------------
+_asm_osTheme_row:
+	push	ix
+	push	hl			; the text
+	push	bc			; the icon
+	ld	hl, osTheme_row0
+	ld	de, osTheme_rowPitch
+	or	a, a
+	jr	z, osTheme_rowSet
+osTheme_rowDown:
+	add	hl, de
+	dec	a
+	jr	nz, osTheme_rowDown
+osTheme_rowSet:
+	ex	de, hl			; de = screen
+	pop	bc
+	ld	hl, osTheme_slot
+	add	hl, de
+	push	hl			; where the column ends
+	; the icon field: cleared (a real icon is two lines taller than the text), then the
+	; program's or app's own icon, else one for its type
+	ld	a, c
+	call	osTheme_clearField	; keeps a, de
+	or	a, a
+	jr	z, osTheme_fieldDone
+	call	osTheme_icon
 osTheme_fieldDone:
 	ld	hl, osTheme_field
 	add	hl, de

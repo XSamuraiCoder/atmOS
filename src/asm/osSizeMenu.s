@@ -21,6 +21,10 @@
 	.global	_asm_osSizeMenu_install
 	.extern	_asm_osTheme_clock
 	.extern	_asm_osTheme_row
+	.extern	_asm_osMenu_row
+	.extern	_asm_osMenu_blank
+	.extern	_asm_osMenu_header
+	.extern	_asm_osMenu_clear
 
 _asm_osSizeMenu_install:
 	ld	iy, ti.flags
@@ -399,6 +403,7 @@ osSizeMenu_toTop:				; back up to the program on the first row
 	dec	a
 	jr	osSizeMenu_toTop
 osSizeMenu_atTop:
+	call	_asm_osMenu_header
 	xor	a, a
 osSizeMenu_eachRow:
 	ld	(_os_menu_loop), a
@@ -416,7 +421,7 @@ osSizeMenu_blankBelow:
 	cp	a, 9
 	jr	nc, osSizeMenu_rowsDone
 	ld	(_os_menu_loop), a
-	call	osSizeMenu_paintBlank
+	call	_asm_osMenu_blank
 	ld	a, (_os_menu_loop)
 	inc	a
 	jr	osSizeMenu_blankBelow
@@ -445,15 +450,9 @@ osSizeMenu_sameName:
 	inc	de
 	inc	hl
 	djnz	osSizeMenu_sameName
-	ld	hl, $D40000 + 66 * 640 + 172 * 2	; a line through row 0's size
-	ld	b, 80
-osSizeMenu_looksDrawn:
-	ld	a, (hl)
+	ld	a, ($D40000 + 66 * 640 + 316 * 2)	; inside row 0's card
 	inc	a
-	jr	nz, osSizeMenu_stillThere
-	inc	hl
-	djnz	osSizeMenu_looksDrawn
-	jr	osSizeMenu_isNew
+	jr	z, osSizeMenu_isNew
 osSizeMenu_stillThere:
 	xor	a, a				; Z
 	ret
@@ -521,7 +520,7 @@ osSizeMenu_selFail:
 	call	osSizeMenu_pad
 osSizeMenu_selPaint:
 	ld	a, (_os_size_menu_row)
-	call	osSizeMenu_paintAt
+	call	_asm_osMenu_row
 	ld	a, (_os_size_menu_row)
 	inc	a
 	ld	(_os_size_menu_buf + 15), a
@@ -645,8 +644,7 @@ osSizeMenu_noSel:
 	ld	a, (_os_size_menu_buf + 15)
 	or	a, a
 	ret	z
-	ld	a, 9				; 9 = keep no row
-	call	osSizeMenu_blankRows
+	call	_asm_osMenu_clear
 	xor	a, a
 	ld	(_os_size_menu_buf + 15), a
 	ret
