@@ -1,0 +1,15 @@
+; atmOS 2: what the hooks keep between their steps. They run while atmOS is closed, when its own
+; variables' memory belongs to TI-OS: writing there corrupted the OS (programs started from
+; TI-OS came back to atmOS). This is the LCD's cursor image, which TI-OS does not use.
+.equ	_os_launch_flags, 0xE30800 + 0
+.equ	_os_launch_kind, 0xE30800 + 1
+.equ	_os_launch_return_os_flag, 0xE30800 + 2
+.equ	_os_size_menu_flags, 0xE30800 + 3
+.equ	_os_size_menu_row, 0xE30800 + 4
+.equ	_os_size_menu_vat, 0xE30800 + 5
+.equ	_os_size_menu_tenth, 0xE30800 + 8
+.equ	_os_size_menu_begun, 0xE30800 + 9
+.equ	_os_size_menu_buf, 0xE30800 + 10
+.equ	_os_size_menu_icon, 0xE30800 + 26
+.equ	_os_size_menu_art_dcs, 0xE30800 + 27
+.equ	_os_size_menu_art, 0xE30800 + 28
