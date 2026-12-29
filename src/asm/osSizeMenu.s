@@ -375,10 +375,100 @@ osSizeMenu_drawSelected:
 	call	osSizeMenu_hoverRow		; a = hovered row (0-8), carry = none found
 	jp	c, osSizeMenu_noSel
 	ld	(_os_size_menu_row), a
-	call	osSizeMenu_blankRows		; a = hovered row: blank every OTHER slot (see below)
-osSizeMenu_selSize:
+	call	osSizeMenu_changed		; Z: what is on screen is still right
+	ret	z
+
+	; every row: the highlighted program is known by name, and the menu lists programs in
+	; the order the OS's own alphabetical search walks them
+	ld	hl, ti.OP1
+	ld	de, _os_menu_op1
+	ld	bc, 11
+	ldir
 	ld	hl, ti.progCurrent
 	call	ti.Mov9ToOP1
+	ld	a, (_os_size_menu_row)
+osSizeMenu_toTop:				; back up to the program on the first row
+	or	a, a
+	jr	z, osSizeMenu_atTop
+	push	af
+	ld	iy, ti.flags
+	call	ti.FindAlphaDn
+	pop	bc
+	jr	c, osSizeMenu_atTop
+	ld	a, b
+	dec	a
+	jr	osSizeMenu_toTop
+osSizeMenu_atTop:
+	xor	a, a
+osSizeMenu_eachRow:
+	ld	(_os_menu_loop), a
+	ld	(_os_size_menu_row), a
+	call	osSizeMenu_item			; the program named in OP1, on this row
+	ld	iy, ti.flags
+	call	ti.FindAlphaUp
+	ld	a, (_os_menu_loop)
+	inc	a
+	jr	c, osSizeMenu_blankBelow	; no more programs
+	cp	a, 9
+	jr	c, osSizeMenu_eachRow
+	jr	osSizeMenu_rowsDone
+osSizeMenu_blankBelow:
+	cp	a, 9
+	jr	nc, osSizeMenu_rowsDone
+	ld	(_os_menu_loop), a
+	call	osSizeMenu_paintBlank
+	ld	a, (_os_menu_loop)
+	inc	a
+	jr	osSizeMenu_blankBelow
+osSizeMenu_rowsDone:
+	ld	hl, _os_menu_op1
+	ld	de, ti.OP1
+	ld	bc, 11
+	ldir
+	ret
+
+; -> Z when the column is already drawn for this highlighted row and name; otherwise notes
+; them. The OS repaints and scrolls the menu under us, so the first row is looked at too.
+osSizeMenu_changed:
+	ld	hl, _os_menu_sig + 1
+	ld	de, ti.progCurrent
+	ld	b, 9
+	ld	a, (_os_size_menu_row)
+	ld	c, a
+	ld	a, (_os_menu_sig)
+	cp	a, c
+	jr	nz, osSizeMenu_isNew
+osSizeMenu_sameName:
+	ld	a, (de)
+	cp	a, (hl)
+	jr	nz, osSizeMenu_isNew
+	inc	de
+	inc	hl
+	djnz	osSizeMenu_sameName
+	ld	hl, $D40000 + 66 * 640 + 172 * 2	; a line through row 0's size
+	ld	b, 80
+osSizeMenu_looksDrawn:
+	ld	a, (hl)
+	inc	a
+	jr	nz, osSizeMenu_stillThere
+	inc	hl
+	djnz	osSizeMenu_looksDrawn
+	jr	osSizeMenu_isNew
+osSizeMenu_stillThere:
+	xor	a, a				; Z
+	ret
+osSizeMenu_isNew:
+	ld	a, (_os_size_menu_row)
+	ld	(_os_menu_sig), a
+	ld	hl, ti.progCurrent
+	ld	de, _os_menu_sig + 1
+	ld	bc, 9
+	ldir
+	or	a, 1				; NZ
+	ret
+
+; size and icon of the program named in OP1, on row _os_size_menu_row
+osSizeMenu_item:
 	call	ti.ChkFindSym
 	jr	c, osSizeMenu_selFail
 	ld	a, (hl)
@@ -550,6 +640,8 @@ osSizeMenu_dbgChars:
 
 ; Nothing hovered (or the highlight is mid-fade): blank every slot, if something was painted.
 osSizeMenu_noSel:
+	ld	a, $FF				; nothing of ours is up: draw afresh next time
+	ld	(_os_menu_sig), a
 	ld	a, (_os_size_menu_buf + 15)
 	or	a, a
 	ret	z

@@ -13,3 +13,6 @@
 .equ	_os_size_menu_icon, 0xE30800 + 26
 .equ	_os_size_menu_art_dcs, 0xE30800 + 27
 .equ	_os_size_menu_art, 0xE30800 + 28
+.equ	_os_menu_op1, 0xE30800 + 31		; 11 bytes: the OS's OP1, kept while we walk
+.equ	_os_menu_loop, 0xE30800 + 42
+.equ	_os_menu_sig, 0xE30800 + 43		; 10 bytes: highlighted row + name last drawn
