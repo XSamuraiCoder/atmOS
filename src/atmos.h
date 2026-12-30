@@ -19,7 +19,7 @@ enum {
 };
 
 enum { LOOK_DYNAMIC, LOOK_LIGHT, LOOK_DARK };
-typedef struct { uint8_t look, clock24; } settings_t;
+typedef struct { uint8_t look, clock24, stock; } settings_t;      /* stock: TI-OS's own menus */
 extern settings_t cfg;
 
 /* ---- the one grid every screen uses ---- */
@@ -67,6 +67,7 @@ typedef struct {
 } app_t;
 extern const app_t files_app, calc_app, notes_app, settings_app;
 
+void menus_setting(void);                /* tell the TI-OS hooks which menus to show */
 void run_program(const char *name, uint8_t type);               /* does not come back */
 
 #endif

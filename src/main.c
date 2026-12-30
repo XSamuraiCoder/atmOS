@@ -28,7 +28,7 @@ static const uint8_t font_data[] = {
 #include "font.inc"
 };
 
-settings_t cfg = { LOOK_DYNAMIC, 0 };
+settings_t cfg = { LOOK_DYNAMIC, 0, 0 };
 
 static const app_t *const apps[] = { &files_app, &calc_app, &notes_app, &settings_app };
 #define APP_COUNT 4
@@ -248,7 +248,9 @@ static void slide_dock(void)
 
 static void draw_window(void)
 {
-    card(6, 28, 308, 206);
+    /* Files and Settings are cards of their own, straight on the sky */
+    if (app != &files_app && app != &settings_app) card(6, 28, 308, 206);
+    else sky_draw(28, app == &files_app ? 240 : 234);
     app->draw();
 }
 
@@ -332,7 +334,7 @@ static void load_settings(void)
     settings_t s;
     uint8_t h = ti_Open(SETTINGS_VAR, "r");
     if (!h) return;
-    if (ti_Read(&s, sizeof s, 1, h) == 1 && s.look <= LOOK_DARK && s.clock24 < 2) cfg = s;
+    if (ti_Read(&s, sizeof s, 1, h) == 1 && s.look <= LOOK_DARK && s.clock24 < 2 && s.stock < 2) cfg = s;
     ti_Close(h);
 }
 
@@ -456,6 +458,7 @@ static void shell(void)
     fontlib_SetTransparency(true);
     fontlib_SetNewlineOptions(0);
     load_settings();
+    menus_setting();
     sky_colors();
     sky_setup();
     scan();
@@ -518,6 +521,12 @@ static bool libraries_ready(void)
     while (os_GetCSC()) {}
     while (!os_GetCSC()) {}
     return false;
+}
+
+void menus_setting(void)
+{
+    /* the hooks read this while atmOS is closed (src/asm/include/hook_vars.inc) */
+    *(volatile uint8_t *)(0xE30800 + 53) = cfg.stock ? 0xA5 : 0;
 }
 
 static void start(void)

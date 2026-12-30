@@ -84,6 +84,9 @@ osSizeMenu_update:
 	ld	a, 'U'				; trace: update event fired
 	call	osSizeMenu_dbgTrace
 	.endif
+	ld	a, (_os_menu_stock)		; Settings: the OS's own menus
+	cp	a, $A5
+	jp	z, osSizeMenu_pass
 	ld	a, (ti.menuCurrent)
 	cp	a, ti.mProgramHome
 	jr	z, osSizeMenu_execMenu
@@ -104,7 +107,7 @@ osSizeMenu_appsMenu:
 	.endif
 	jr	osSizeMenu_pass
 osSizeMenu_appsDraw:
-	call	osSizeMenu_drawSelectedApp
+	call	osSizeMenu_drawApps
 	jr	osSizeMenu_pass
 
 osSizeMenu_execMenu:
@@ -403,6 +406,7 @@ osSizeMenu_toTop:				; back up to the program on the first row
 	dec	a
 	jr	osSizeMenu_toTop
 osSizeMenu_atTop:
+	xor	a, a
 	call	_asm_osMenu_header
 	xor	a, a
 osSizeMenu_eachRow:
@@ -482,6 +486,222 @@ osSizeMenu_isNew:
 	ldir
 	or	a, 1				; NZ
 	ret
+
+; ---- the Apps menu, every row ----
+; The OS lists "Finance..." first, then the apps by name with case ignored. The highlighted one
+; is named by ti.progCurrent (empty on Finance), so its neighbours are found by walking the
+; apps: from it up to the first row, then down.
+osSizeMenu_drawApps:
+	call	osSizeMenu_hoverRow
+	jp	c, osSizeMenu_noSel
+	ld	(_os_size_menu_row), a
+	call	osSizeMenu_changed
+	ret	z
+	ld	hl, ti.OP1
+	ld	de, _os_menu_op1
+	ld	bc, 11
+	ldir
+	ld	hl, ti.OP3
+	ld	de, _os_apps_op3
+	ld	bc, 11
+	ldir
+	ld	a, 1				; header: APPLICATIONS
+	call	_asm_osMenu_header
+	ld	hl, ti.progCurrent + 1
+	ld	de, _os_apps_cur
+	ld	bc, 8
+	ldir
+	xor	a, a
+	ld	(de), a
+	ld	a, (_os_size_menu_row)
+osSizeMenu_appUp:
+	or	a, a
+	jr	z, osSizeMenu_appTop
+	push	af
+	ld	a, (_os_apps_cur)
+	or	a, a
+	jr	z, osSizeMenu_appUpDone		; already Finance
+	ld	a, 1
+	call	osSizeMenu_neighbour		; none above the first app: Finance
+	call	osSizeMenu_take
+	pop	af
+	dec	a
+	jr	osSizeMenu_appUp
+osSizeMenu_appUpDone:
+	pop	af
+osSizeMenu_appTop:
+	xor	a, a
+osSizeMenu_appRows:
+	ld	(_os_menu_loop), a
+	ld	(_os_size_menu_row), a
+	call	osSizeMenu_appItem
+	xor	a, a
+	call	osSizeMenu_neighbour		; the next app down
+	ld	a, (_os_apps_best)
+	or	a, a
+	jr	z, osSizeMenu_appsEnd
+	call	osSizeMenu_take
+	ld	a, (_os_menu_loop)
+	inc	a
+	cp	a, 9
+	jr	c, osSizeMenu_appRows
+	jr	osSizeMenu_appsDone
+osSizeMenu_appsEnd:
+	ld	a, (_os_menu_loop)
+osSizeMenu_appBlank:
+	inc	a
+	cp	a, 9
+	jr	nc, osSizeMenu_appsDone
+	ld	(_os_menu_loop), a
+	call	_asm_osMenu_blank
+	ld	a, (_os_menu_loop)
+	jr	osSizeMenu_appBlank
+osSizeMenu_appsDone:
+	ld	a, 1
+	ld	(_os_size_menu_buf + 15), a
+	ld	hl, _os_menu_op1
+	ld	de, ti.OP1
+	ld	bc, 11
+	ldir
+	ld	hl, _os_apps_op3
+	ld	de, ti.OP3
+	ld	bc, 11
+	ldir
+	ret
+
+; _os_apps_best becomes the current app
+osSizeMenu_take:
+	ld	hl, _os_apps_best
+	ld	de, _os_apps_cur
+	ld	bc, 9
+	ldir
+	ret
+
+; a = 0: the first app after _os_apps_cur (any, when that is empty); a = 1: the last one before
+; it. Leaves it in _os_apps_best, empty when there is none.
+osSizeMenu_neighbour:
+	ld	(_os_apps_prev), a
+	xor	a, a
+	ld	(_os_apps_best), a
+	ld	iy, ti.flags
+	call	ti.ZeroOP3
+	ld	a, ti.AppObj
+	ld	(ti.OP3), a
+osSizeMenu_nextApp:
+	ld	iy, ti.flags
+	call	ti.OP3ToOP1
+	call	ti.FindAppUp
+	push	af
+	call	ti.OP1ToOP3
+	pop	af
+	ret	c				; no more apps
+	ld	a, (_os_apps_cur)
+	or	a, a
+	jr	z, osSizeMenu_beatsBest
+	ld	hl, ti.OP1 + 1			; on the wrong side of the current one?
+	ld	de, _os_apps_cur
+	call	osSizeMenu_compare		; carry: candidate < current
+	jr	z, osSizeMenu_nextApp
+	ld	a, (_os_apps_prev)
+	jr	c, osSizeMenu_below
+	or	a, a
+	jr	nz, osSizeMenu_nextApp		; above it, but looking before
+	jr	osSizeMenu_beatsBest
+osSizeMenu_below:
+	or	a, a
+	jr	z, osSizeMenu_nextApp
+osSizeMenu_beatsBest:
+	ld	a, (_os_apps_best)
+	or	a, a
+	jr	z, osSizeMenu_keepIt
+	ld	hl, ti.OP1 + 1
+	ld	de, _os_apps_best
+	call	osSizeMenu_compare		; carry: candidate < best
+	ld	a, (_os_apps_prev)
+	jr	c, osSizeMenu_smaller
+	or	a, a
+	jr	z, osSizeMenu_nextApp		; larger: only wanted when looking before
+	jr	osSizeMenu_keepIt
+osSizeMenu_smaller:
+	or	a, a
+	jr	nz, osSizeMenu_nextApp
+osSizeMenu_keepIt:
+	ld	hl, ti.OP1 + 1
+	ld	de, _os_apps_best
+	ld	bc, 8
+	ldir
+	xor	a, a
+	ld	(de), a
+	jr	osSizeMenu_nextApp
+
+; compares the 8 byte names at hl and de with case ignored: Z equal, carry hl < de
+osSizeMenu_compare:
+	ld	b, 8
+osSizeMenu_compareNext:
+	ld	a, (de)
+	call	osSizeMenu_fold
+	ld	c, a
+	ld	a, (hl)
+	call	osSizeMenu_fold
+	cp	a, c
+	ret	nz
+	or	a, a
+	ret	z				; both ended
+	inc	hl
+	inc	de
+	djnz	osSizeMenu_compareNext
+	xor	a, a
+	ret
+osSizeMenu_fold:
+	cp	a, 'a'
+	ret	c
+	cp	a, 'z' + 1
+	ret	nc
+	sub	a, 32
+	ret
+
+; the app named in _os_apps_cur (empty: Finance), on row _os_size_menu_row
+osSizeMenu_appItem:
+	call	osSizeMenu_noArt
+	ld	a, 5				; the app icon, unless it has its own
+	ld	(_os_size_menu_icon), a
+	xor	a, a
+	ld	(_os_size_menu_buf), a
+	ld	a, (_os_apps_cur)
+	or	a, a
+	jr	nz, osSizeMenu_realApp
+	ld	a, 6				; Finance has its own icon
+	ld	(_os_size_menu_icon), a
+	ld	hl, osSizeMenu_finance
+	ld	de, ti.OP1 + 1
+	ld	bc, 8
+	ldir
+	jr	osSizeMenu_appShow
+osSizeMenu_realApp:
+	ld	hl, _os_apps_cur
+	ld	de, ti.OP1 + 1
+	ld	bc, 9
+	ldir
+	ld	hl, _os_apps_cur
+	ld	iy, ti.flags
+	call	ti.FindAppStart			; hl = app header, carry = not found
+	jr	c, osSizeMenu_appShow
+	call	osSizeMenu_appArt
+	ld	(_os_size_menu_vat), hl
+	call	osSizeMenu_appSize
+	jr	c, osSizeMenu_appShow
+	call	osSizeMenu_formatAppKB
+	call	osSizeMenu_pad
+	; the name again: sizing the app used OP1
+	ld	hl, _os_apps_cur
+	ld	de, ti.OP1 + 1
+	ld	bc, 9
+	ldir
+osSizeMenu_appShow:
+	ld	a, (_os_size_menu_row)
+	jp	_asm_osMenu_row
+osSizeMenu_finance:
+	db	"Finance", 0
 
 ; size and icon of the program named in OP1, on row _os_size_menu_row
 osSizeMenu_item:

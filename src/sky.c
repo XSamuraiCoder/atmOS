@@ -88,6 +88,9 @@ void sky_colors(void)
         for (i = 0; i < 11; i++) set(31 + i, shade[i]);
     }
     set(20, (rgb_t){ 255, 255, 255 });
+    for (i = 0; i < 64; i++)        /* 192 .. 255: colors for programs' own icons */
+        set(192 + i, (rgb_t){ (uint8_t)(i / 16 * 85), (uint8_t)(i / 4 % 4 * 85),
+                              (uint8_t)(i % 4 * 85) });
     set(PAL_SKY, (rgb_t){ 255, 255, 255 });
     set(PAL_CARD, l->card);
     set(PAL_INK, l->ink);

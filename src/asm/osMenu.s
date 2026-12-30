@@ -97,7 +97,9 @@ _asm_osMenu_blank:
 	ld	a, osMenu_pitch
 	jp	osMenu_rect
 
+; a = 0: the programs header, 1: the apps one
 _asm_osMenu_header:
+	ld	(_os_apps_prev), a		; which header, kept while we draw
 	ld	hl, osMenu_vram + 31 * 640
 	ld	de, osMenu_header
 	ld	bc, 320
@@ -110,13 +112,26 @@ _asm_osMenu_header:
 	push	ix
 	ld	ix, osMenu_onHeader
 	ld	hl, osMenu_title
+	ld	a, (_os_apps_prev)
+	or	a, a
+	jr	z, osMenu_titled
+	ld	hl, osMenu_appsTitle
+osMenu_titled:
 	call	osMenu_text
 	ld	hl, osMenu_vram + 36 * 640 + 214 * 2
 	ex	de, hl
 	ld	hl, osMenu_tabs
+	pop	ix
+	ld	a, (_os_apps_prev)
+	or	a, a
+	ret	nz				; the Apps menu has no tabs
+	push	ix
+	ld	ix, osMenu_onHeader
 	call	osMenu_text
 	pop	ix
 	ret
+osMenu_appsTitle:
+	db	"APPLICATIONS", 0
 osMenu_title:
 	db	"PROGRAMS", 0
 osMenu_tabs:
