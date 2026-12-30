@@ -33,10 +33,14 @@ bottom edge to bring it back.
 - **Settings** chooses the colors (following the sun, light, or dark), the clock, and whether
   TI-OS shows atmOS's menus or its own.
 
-After atmOS has run once, TI-OS shows a clock in the status bar, and the PRGM (EXEC) and Apps
-menus are drawn in atmOS's style: a card for each item with its number, icon, name and size. On
+After atmOS has run once, TI-OS shows a clock in the status bar, and the PRGM and Apps
+menus are drawn in atmOS's style: each item's number, icon, name and size. On
 OS 5.5 and later the hooks are also what lets assembly and C programs run from the PRGM menu.
 
 The installer follows TIpy-asm's, ported to C. The flash routines are CE-Programming/app_tools'
 (`installer/UPSTREAM.txt`), and the program runner and OS hooks come from atmOS (GPL-3.0, adapted
 from CEaShell).
+
+## License
+
+GPL-3.0. Credits are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

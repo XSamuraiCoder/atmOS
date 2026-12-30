@@ -76,13 +76,12 @@ void text_right(const char *s, int right, int y, uint8_t color)
     text(s, right - text_width(s), y, color);
 }
 
-uint8_t row(int y, bool is_selected)
+uint8_t row(int y, int x, int w, int h, bool is_selected)
 {
     if (!is_selected) return PAL_INK;
-    card(MARGIN - 6, y, LINE_W + 12, ROW_H - 2);
-    gfx_SetColor(PAL_SUN);
-    gfx_FillRectangle(MARGIN - 4, y, LINE_W + 8, ROW_H - 2);
-    gfx_FillRectangle(MARGIN - 6, y + 2, LINE_W + 12, ROW_H - 6);
+    gfx_SetColor(PAL_SUN);                          /* a bar with its corners nipped */
+    gfx_FillRectangle(x + 2, y, w - 4, h);
+    gfx_FillRectangle(x, y + 2, w, h - 4);
     return PAL_ON_SUN;
 }
 
@@ -248,9 +247,7 @@ static void slide_dock(void)
 
 static void draw_window(void)
 {
-    /* Files and Settings are cards of their own, straight on the sky */
-    if (app != &files_app && app != &settings_app) card(6, 28, 308, 206);
-    else sky_draw(28, app == &files_app ? 240 : 234);
+    card(6, 28, 308, 206);
     app->draw();
 }
 

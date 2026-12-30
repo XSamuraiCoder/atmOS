@@ -39,8 +39,8 @@ void sky_draw(int y0, int y1);          /* rows y0 .. y1-1 of the gradient */
 void text(const char *s, int x, int y, uint8_t color);          /* y = top of the capitals */
 void text_right(const char *s, int right, int y, uint8_t color);
 int  text_width(const char *s);
-/* a list row: highlighted when selected; text goes on it in the returned color */
-uint8_t row(int y, bool selected);
+/* a list row: a bar behind it when selected; text goes on it in the returned color */
+uint8_t row(int y, int x, int w, int h, bool selected);
 char *put_time(char *d, int minutes);   /* "14:05" or "2:05", per the setting */
 
 /* ---- the pointer ---- */

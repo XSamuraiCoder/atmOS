@@ -12,15 +12,10 @@
 	.include	"src/asm/include/hook_vars.inc"
 
 	.global	_asm_osTheme_clock
-	.global	_asm_osTheme_row
 	.global	_asm_osTheme_icon
 	.global	_asm_osTheme_char
 
 .equ	osTheme_vram, $D40000
-.equ	osTheme_row0, osTheme_vram + 59 * 640 + 150 * 2	; size column, first menu row
-.equ	osTheme_rowPitch, 20 * 640
-.equ	osTheme_slot, 96 * 2				; bytes of one line the column covers
-.equ	osTheme_field, 20 * 2				; the icon's share of it
 .equ	osTheme_clockAt, osTheme_vram + 1 * 640 + 268 * 2
 .equ	osTheme_barAt, osTheme_vram + 2 * 640 + 266 * 2	; status bar, right of the mode text
 
@@ -95,30 +90,6 @@ osTheme_char:
 	ld	bc, osTheme_font
 	add	hl, bc
 	jp	osTheme_glyph
-
-; white behind the icon field of the row at de: 18 x 16 pixels from one line up
-osTheme_clearField:
-	push	af
-	push	de
-	ld	hl, -640 * 2
-	add	hl, de
-	ld	a, 18
-osTheme_clearRow:
-	push	hl
-	ld	(hl), $FF
-	push	hl
-	pop	de
-	inc	de
-	ld	bc, osTheme_field - 1
-	ldir
-	pop	hl
-	ld	bc, 640
-	add	hl, bc
-	dec	a
-	jr	nz, osTheme_clearRow
-	pop	de
-	pop	af
-	ret
 
 ; a 16 x 16 picture, one byte per pixel, drawn 18 x 18 (its 5th and 12th rows and columns are
 ; doubled): hl -> pixels, de = screen, bc -> 2 byte color per value
@@ -211,69 +182,6 @@ osTheme_drawIcon:
 	pop	hl
 	call	osTheme_art
 	pop	de
-	ret
-
-;--------------------------------------
-; the size column of one menu row
-; a = row (0-8), hl -> text (0 terminated), c = icon (0 none, 1-5)
-;--------------------------------------
-_asm_osTheme_row:
-	push	ix
-	push	hl			; the text
-	push	bc			; the icon
-	ld	hl, osTheme_row0
-	ld	de, osTheme_rowPitch
-	or	a, a
-	jr	z, osTheme_rowSet
-osTheme_rowDown:
-	add	hl, de
-	dec	a
-	jr	nz, osTheme_rowDown
-osTheme_rowSet:
-	ex	de, hl			; de = screen
-	pop	bc
-	ld	hl, osTheme_slot
-	add	hl, de
-	push	hl			; where the column ends
-	; the icon field: cleared (a real icon is two lines taller than the text), then the
-	; program's or app's own icon, else one for its type
-	ld	a, c
-	call	osTheme_clearField	; keeps a, de
-	or	a, a
-	jr	z, osTheme_fieldDone
-	call	osTheme_icon
-osTheme_fieldDone:
-	ld	hl, osTheme_field
-	add	hl, de
-	ex	de, hl
-	ld	ix, osTheme_black
-	ld	a, ' '			; air between the icon and the size
-	call	osTheme_char
-	pop	bc			; end
-	pop	hl			; text
-	push	bc
-osTheme_textLoop:
-	ld	a, (hl)
-	or	a, a
-	jr	z, osTheme_fill
-	inc	hl
-	push	hl
-	call	osTheme_char
-	pop	hl
-	jr	osTheme_textLoop
-osTheme_fill:				; spaces to the end: they cover whatever was there
-	pop	hl
-	push	hl
-	or	a, a
-	sbc	hl, de
-	jr	c, osTheme_rowDone
-	jr	z, osTheme_rowDone
-	ld	a, ' '
-	call	osTheme_char
-	jr	osTheme_fill
-osTheme_rowDone:
-	pop	hl
-	pop	ix
 	ret
 
 ;--------------------------------------

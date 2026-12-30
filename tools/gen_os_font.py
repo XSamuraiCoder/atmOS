@@ -150,8 +150,10 @@ def main():
         for r in square:
             lines.append(db([int(c == "#") for c in r]))
     lines += [db([int(c == "#") for c in r]) for r in FINANCE[1]]     # kind 6
+    lines += [db([int(6 <= x <= 9 and 2 <= y <= 13 or 6 <= y <= 9 and 2 <= x <= 13)
+                  for x in range(16)]) for y in range(16)]              # kind 7: Create New
     lines += ["osTheme_iconColors:\t\t; white, then the icon's color, both 565"]
-    for (r, g, b), _ in [*ICONS.values(), FINANCE]:
+    for (r, g, b), _ in [*ICONS.values(), FINANCE, ((0, 110, 230), None)]:
         v = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
         lines.append(db([0xFF, 0xFF, v & 255, v >> 8]))
     # the colors of program and app icons, taken from the shell's own tables (files.c)

@@ -23,8 +23,7 @@
 	.extern	_asm_osTheme_row
 	.extern	_asm_osMenu_row
 	.extern	_asm_osMenu_blank
-	.extern	_asm_osMenu_header
-	.extern	_asm_osMenu_clear
+	.extern	_asm_osMenu_named
 
 _asm_osSizeMenu_install:
 	ld	iy, ti.flags
@@ -57,9 +56,6 @@ osSizeMenu_hook:
 	jr	z, osSizeMenu_keyHide
 	jr	osSizeMenu_noKey
 osSizeMenu_keyHide:
-	.if OSSIZEMENU_DEBUG
-	call	osSizeMenu_debugClear		; the OS does not repaint x = 200 on the tab bar
-	.endif
 	ld	a, (_os_size_menu_buf + 15)
 	or	a, a
 	jr	z, osSizeMenu_noKey	; no size on screen
@@ -80,10 +76,6 @@ osSizeMenu_update:
 	push	hl
 	push	ix
 	call	_asm_osTheme_clock
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'U'				; trace: update event fired
-	call	osSizeMenu_dbgTrace
-	.endif
 	ld	a, (_os_menu_stock)		; Settings: the OS's own menus
 	cp	a, $A5
 	jp	z, osSizeMenu_pass
@@ -92,42 +84,42 @@ osSizeMenu_update:
 	jr	z, osSizeMenu_execMenu
 	cp	a, ti.mApps
 	jr	z, osSizeMenu_appsMenu
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'N'				; trace: menuCurrent is neither PRGM nor Apps
-	call	osSizeMenu_dbgTrace
-	.endif
 	jr	osSizeMenu_pass
 osSizeMenu_appsMenu:
 	ld	a, (ti.menuNumItems)
 	or	a, a
 	jr	nz, osSizeMenu_appsDraw
-	.if OSSIZEMENU_DEBUG
-	ld	a, '0'				; trace: Apps menu but menuNumItems = 0
-	call	osSizeMenu_dbgTrace
-	.endif
 	jr	osSizeMenu_pass
 osSizeMenu_appsDraw:
 	call	osSizeMenu_drawApps
 	jr	osSizeMenu_pass
 
 osSizeMenu_execMenu:
-	ld	a, (ti.menuCurrentSub)
-	cp	a, ti.mPrgm_Run
+	; 0 EXEC, 1 EDIT, 2 NEW, told by the black box the OS draws round the tab
+	ld	c, 0
+	ld	hl, ($D40000 + 45 * 640 + 2 * 1)
+	call	osSizeMenu_isBlack
+	jr	z, osSizeMenu_haveTab
+	inc	c
+	ld	hl, ($D40000 + 38 * 640 + 2 * 61)
+	call	osSizeMenu_isBlack
+	jr	z, osSizeMenu_haveTab
+	inc	c
+	ld	hl, ($D40000 + 38 * 640 + 2 * 121)
+	call	osSizeMenu_isBlack
 	jr	nz, osSizeMenu_notExec
-	ld	a, (ti.menuNumItems)
-	or	a, a
-	jr	z, osSizeMenu_notExec
-	; The hook event can arrive after the screen already shows EDIT / NEW while menuCurrentSub
-	; still says Run, so also require the EXEC tab to be drawn selected (black box at x = 1).
-	call	osSizeMenu_execTabSel
-	jr	c, osSizeMenu_notExec
+osSizeMenu_haveTab:
+	ld	a, c
+	ld	(_os_menu_tab), a
 	call	osSizeMenu_drawSelected
 	jr	osSizeMenu_pass
+; Z when the 16 bit pixel in hl (low bytes) is black
+osSizeMenu_isBlack:
+	ld	a, l
+	or	a, h
+	ret
 osSizeMenu_notExec:
-	.if OSSIZEMENU_DEBUG
-	call	osSizeMenu_debugClear
-	.endif
-	call	osSizeMenu_noSel		; erase any size painted earlier (no-op if none)
+	call	osSizeMenu_noSel
 osSizeMenu_pass:
 	pop	ix
 	pop	hl
@@ -138,74 +130,6 @@ osSizeMenu_pass:
 	ret	nz
 	or	a, a
 	ld	a, b
-	ret
-
-; ---- Apps menu: size of the HOVERED app only (same scheme as the PRGM EXEC menu) ----
-; The hovered row is read off the screen (osSizeMenu_hoverRow) and only says WHERE to paint.
-; WHICH app is hovered comes from ti.progCurrent (see the note at the top of this file).
-; Scratch: buf + 13 = hovered row, buf + 15 = last painted row + 1.
-osSizeMenu_drawSelectedApp:
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'M'				; trace: Apps draw entered
-	call	osSizeMenu_dbgTrace
-	.endif
-	call	osSizeMenu_hoverRow		; a = hovered row (0-8), carry = none found
-	jr	nc, osSizeMenu_appHoverOk
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'X'				; trace: no hovered row found on screen
-	call	osSizeMenu_dbgTrace
-	.endif
-	jp	osSizeMenu_noSel
-osSizeMenu_appHoverOk:
-	ld	(_os_size_menu_buf + 13), a
-	ld	hl, ti.progCurrent + 1		; hovered app's name
-	ld	a, (hl)
-	or	a, a
-	jp	z, osSizeMenu_noSel		; empty name: Finance..., not a flash app
-	push	iy
-	call	ti.FindAppStart			; hl = app header in flash, carry = not found
-	pop	iy
-	jr	nc, osSizeMenu_appFound
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'F'				; trace: FindAppStart failed on the hovered name
-	call	osSizeMenu_dbgTrace
-	.endif
-	jp	osSizeMenu_noSel
-osSizeMenu_appFound:
-	push	hl
-	ld	a, (_os_size_menu_buf + 13)
-	call	osSizeMenu_blankRows		; a = hovered row (clobbers _os_size_menu_vat: do it first)
-	pop	hl
-	ld	(_os_size_menu_vat), hl		; header pointer for osSizeMenu_appSize
-	call	osSizeMenu_appArt		; its own icon, if it has one
-	ld	a, (_os_size_menu_buf + 13)
-	ld	(_os_size_menu_row), a
-osSizeMenu_appSelSize:
-	.if OSSIZEMENU_DEBUG
-	ld	a, 'W'				; trace: app found, about to paint
-	call	osSizeMenu_dbgTrace
-	ld	hl, (_os_size_menu_vat)
-	call	osSizeMenu_dbgHexDump		; first bytes of the app header
-	.endif
-	call	osSizeMenu_appSize		; bc = size in KB (hl = remainder); carry = bad header
-	jr	nc, osSizeMenu_appSizeOk
-	ld	de, _os_size_menu_buf		; unreadable header: show "?"
-	ld	a, '?'
-	ld	(de), a
-	inc	de
-	call	osSizeMenu_pad
-	jr	osSizeMenu_appPaint
-osSizeMenu_appSizeOk:
-	call	osSizeMenu_formatAppKB		; "NKB" in the buffer, de -> its 0
-	call	osSizeMenu_pad
-osSizeMenu_appPaint:
-	ld	a, 5				; the app icon
-	ld	(_os_size_menu_icon), a
-	ld	a, (_os_size_menu_row)
-	call	osSizeMenu_paintAt
-	ld	a, (_os_size_menu_row)
-	inc	a
-	ld	(_os_size_menu_buf + 15), a
 	ret
 
 ; App header: first field is $80/$81 $0F, then a 4-byte big-endian length. Total app size =
@@ -376,14 +300,14 @@ osSizeMenu_appUnit:
 ; Scratch in _os_size_menu_buf (16 bytes; formatted text never exceeds 9):
 ;   buf + 15 = last painted row + 1 (0 = none)
 osSizeMenu_drawSelected:
-	.if OSSIZEMENU_DEBUG
-	call	osSizeMenu_debug
-	.endif
 	call	osSizeMenu_hoverRow		; a = hovered row (0-8), carry = none found
 	jp	c, osSizeMenu_noSel
 	ld	(_os_size_menu_row), a
 	call	osSizeMenu_changed		; Z: what is on screen is still right
 	ret	z
+	ld	a, (_os_menu_tab)
+	cp	a, 2
+	jp	z, osSizeMenu_newTab
 
 	; every row: the highlighted program is known by name, and the menu lists programs in
 	; the order the OS's own alphabetical search walks them
@@ -398,37 +322,36 @@ osSizeMenu_toTop:				; back up to the program on the first row
 	or	a, a
 	jr	z, osSizeMenu_atTop
 	push	af
+osSizeMenu_back:
 	ld	iy, ti.flags
 	call	ti.FindAlphaDn
-	pop	bc
-	jr	c, osSizeMenu_atTop
-	ld	a, b
+	jr	c, osSizeMenu_noneAbove
+	call	osSizeMenu_listed
+	jr	nz, osSizeMenu_back
+	pop	af
 	dec	a
 	jr	osSizeMenu_toTop
+osSizeMenu_noneAbove:
+	pop	af
 osSizeMenu_atTop:
-	xor	a, a
-	call	_asm_osMenu_header
 	xor	a, a
 osSizeMenu_eachRow:
 	ld	(_os_menu_loop), a
 	ld	(_os_size_menu_row), a
 	call	osSizeMenu_item			; the program named in OP1, on this row
+osSizeMenu_forward:
 	ld	iy, ti.flags
 	call	ti.FindAlphaUp
+	jr	c, osSizeMenu_noMore
+	call	osSizeMenu_listed
+	jr	nz, osSizeMenu_forward
 	ld	a, (_os_menu_loop)
 	inc	a
-	jr	c, osSizeMenu_blankBelow	; no more programs
 	cp	a, 9
 	jr	c, osSizeMenu_eachRow
 	jr	osSizeMenu_rowsDone
-osSizeMenu_blankBelow:
-	cp	a, 9
-	jr	nc, osSizeMenu_rowsDone
-	ld	(_os_menu_loop), a
-	call	_asm_osMenu_blank
-	ld	a, (_os_menu_loop)
-	inc	a
-	jr	osSizeMenu_blankBelow
+osSizeMenu_noMore:
+	call	osSizeMenu_blankBelow
 osSizeMenu_rowsDone:
 	ld	hl, _os_menu_op1
 	ld	de, ti.OP1
@@ -436,9 +359,79 @@ osSizeMenu_rowsDone:
 	ldir
 	ret
 
+; blank every row after _os_menu_loop
+osSizeMenu_blankBelow:
+	ld	a, (_os_menu_loop)
+	inc	a
+	cp	a, 9
+	ret	nc
+	ld	(_os_menu_loop), a
+	call	_asm_osMenu_blank
+	jr	osSizeMenu_blankBelow
+
+; the NEW tab: one row
+osSizeMenu_newTab:
+	xor	a, a
+	ld	(_os_menu_loop), a
+	ld	(_os_size_menu_row), a
+	ld	(_os_size_menu_buf), a
+	call	osSizeMenu_noArt
+	ld	a, 7				; a plus sign
+	ld	(_os_size_menu_icon), a
+	xor	a, a
+	ld	hl, osSizeMenu_createNew
+	call	_asm_osMenu_named
+	jr	osSizeMenu_blankBelow
+osSizeMenu_createNew:
+	db	"Create New", 0
+
+; Z when the program in OP1 is on the current tab. EXEC lists them all; EDIT leaves out
+; protected programs and assembly ones (EF 7B). Keeps OP1.
+osSizeMenu_listed:
+	ld	a, (_os_menu_tab)
+	or	a, a
+	ret	z
+	call	ti.ChkFindSym
+	ret	c
+	ld	a, (hl)
+	and	a, $1F
+	cp	a, ti.ProgObj
+	ret	nz
+	call	ti.ChkInRam
+	jr	z, osSizeMenu_listedData
+	ld	bc, -6
+	add	hl, bc
+	ld	a, (hl)				; name length
+	ld	hl, 10
+	add	hl, de
+	ld	bc, 0
+	ld	c, a
+	add	hl, bc
+	ex	de, hl
+osSizeMenu_listedData:
+	inc	de				; past the size word (a short program has no EF 7B
+	inc	de				; either way)
+	ld	a, (de)
+	cp	a, $EF
+	jr	nz, osSizeMenu_yes
+	inc	de
+	ld	a, (de)
+	cp	a, $7B
+	jr	z, osSizeMenu_no
+osSizeMenu_yes:
+	xor	a, a
+	ret
+osSizeMenu_no:
+	or	a, 1
+	ret
+
 ; -> Z when the column is already drawn for this highlighted row and name; otherwise notes
 ; them. The OS repaints and scrolls the menu under us, so the first row is looked at too.
 osSizeMenu_changed:
+	ld	a, (_os_menu_tab)
+	ld	hl, _os_menu_sig + 10
+	cp	a, (hl)
+	jr	nz, osSizeMenu_isNew
 	ld	hl, _os_menu_sig + 1
 	ld	de, ti.progCurrent
 	ld	b, 9
@@ -478,6 +471,8 @@ osSizeMenu_stillThere:
 	xor	a, a				; Z
 	ret
 osSizeMenu_isNew:
+	ld	a, (_os_menu_tab)
+	ld	(_os_menu_sig + 10), a
 	ld	a, (_os_size_menu_row)
 	ld	(_os_menu_sig), a
 	ld	hl, ti.progCurrent
@@ -505,8 +500,6 @@ osSizeMenu_drawApps:
 	ld	de, _os_apps_op3
 	ld	bc, 11
 	ldir
-	ld	a, 1				; header: APPLICATIONS
-	call	_asm_osMenu_header
 	ld	hl, ti.progCurrent + 1
 	ld	de, _os_apps_cur
 	ld	bc, 8
@@ -763,18 +756,6 @@ osSizeMenu_selPaint:
 	ld	(_os_size_menu_buf + 15), a
 	ret
 
-; -> carry clear when the EXEC tab is drawn selected, carry set when not.
-; The selected tab is a black box starting at x = 0; the unselected one is white there.
-; 16 bpp VRAM: pixel (1, 45) is at $D40000 + (45 * 320 + 1) * 2 = $D47082.
-osSizeMenu_execTabSel:
-	ld	hl, $D47082
-	ld	a, (hl)
-	inc	hl
-	or	a, (hl)				; both bytes zero = black (this also clears carry)
-	ret	z
-	scf
-	ret
-
 ; -> a = row (0-8) whose "N:" label is drawn selected, carry set when none.
 ; Measured from a CEmu capture: the selected label is a black box from x = 0, y = 57 + 20 * row to
 ; 74 + 20 * row, with the (white) glyph starting at x = 2. An unselected label is white at x = 1.
@@ -807,307 +788,17 @@ osSizeMenu_hoverFound:
 	or	a, a				; carry clear
 	ret
 
-	.if OSSIZEMENU_DEBUG
-; DEBUG: for rows 0-8 print one character each at (200, 40) (t = pixel (1, 66 + 20 * row) black,
-; b = pixel (1, 73 + 20 * row) black; a selected row should be B):
-;   B = both test pixels black (looks selected)   t = only the top one   b = only the bottom one
-;   . = neither (not selected)
-osSizeMenu_debug:
-	ld	hl, $D4A502
-	ld	de, _os_size_menu_buf
-	xor	a, a
-	ld	(_os_size_menu_tenth), a		; row counter
-osSizeMenu_dbgLoop:
-	xor	a, a
-	ld	(_os_size_menu_begun), a		; bit 0 = top black, bit 1 = bottom black
-	ld	a, (hl)
-	inc	hl
-	or	a, (hl)
-	dec	hl
-	jr	nz, osSizeMenu_dbgBottom
-	ld	a, 1
-	ld	(_os_size_menu_begun), a
-osSizeMenu_dbgBottom:
-	push	hl
-	ld	bc, $1180
-	add	hl, bc
-	ld	a, (hl)
-	inc	hl
-	or	a, (hl)
-	pop	hl
-	jr	nz, osSizeMenu_dbgChar
-	ld	a, (_os_size_menu_begun)
-	or	a, 2
-	ld	(_os_size_menu_begun), a
-osSizeMenu_dbgChar:
-	push	hl
-	ld	hl, osSizeMenu_dbgChars
-	ld	a, (_os_size_menu_begun)
-	ld	c, a
-	ld	b, 0
-	add	hl, bc
-	ld	a, (hl)
-	pop	hl
-	ld	(de), a
-	inc	de
-	ld	bc, $3200
-	add	hl, bc
-	ld	a, (_os_size_menu_tenth)
-	inc	a
-	ld	(_os_size_menu_tenth), a
-	cp	a, 9
-	jr	nz, osSizeMenu_dbgLoop
-	xor	a, a
-	ld	(de), a
-	ld	a, 40
-	ld	(ti.penRow), a
-	ld	de, 200
-	ld.sis	(ti.penCol & $FFFF), de
-	ld	de, $0000
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	ld	de, $FFFF
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	ld	hl, _os_size_menu_buf
-	call	ti.VPutS
-	ret
-osSizeMenu_dbgChars:
-	db	'.', 't', 'b', 'B'
-	.endif
 
-; Nothing hovered (or the highlight is mid-fade): blank every slot, if something was painted.
+; Forget what was drawn, so that the next update draws it again. Keeps af.
 osSizeMenu_noSel:
-	ld	a, $FF				; nothing of ours is up: draw afresh next time
-	ld	(_os_menu_sig), a
-	ld	a, (_os_size_menu_buf + 15)
-	or	a, a
-	ret	z
-	call	_asm_osMenu_clear
-	xor	a, a
-	ld	(_os_size_menu_buf + 15), a
-	ret
-
-; A = row to keep (9 = none): blank the size slot of every other row (0-8). The OS scrolls the
-; list by moving pixels, TAKING OUR TEXT WITH IT (it showed up on the wrong rows and stayed), so
-; blanking only the previously painted row is not enough. Painting white over white is invisible,
-; and the kept row is not touched, so there is no flash. Scratch: buf + 12 = row to keep,
-; buf + 14 = loop counter (both rewritten later; the text is built after this call).
-osSizeMenu_blankRows:
-	ld	(_os_size_menu_buf + 12), a
-	xor	a, a
-osSizeMenu_blankLoop:
-	ld	(_os_size_menu_buf + 14), a
-	ld	hl, _os_size_menu_buf + 12
-	cp	a, (hl)
-	call	nz, osSizeMenu_paintBlank	; a = row
-	ld	a, (_os_size_menu_buf + 14)
-	inc	a
-	cp	a, 9
-	jr	nz, osSizeMenu_blankLoop
-	ret
-
-; Blank the painted slot from the hook's key path (keeps every register the caller may use).
 osSizeMenu_hideSlot:
-	push	bc
-	push	de
-	push	hl
-	push	ix
-	call	osSizeMenu_noSel
-	pop	ix
-	pop	hl
-	pop	de
-	pop	bc
+	push	af
+	ld	a, $FF
+	ld	(_os_menu_sig), a
+	pop	af
 	ret
 
-	.if OSSIZEMENU_DEBUG
-; DEBUG: erase the readout drawn by osSizeMenu_debug at (200, 40). White-on-white "B"s are used
-; instead of spaces: the font's space is only ~2 px wide, so spaces would not cover 9 characters,
-; and "B" is the widest glyph the readout uses. Keeps every register and the OS pen/colors.
-osSizeMenu_debugClear:
-	push	bc
-	push	de
-	push	hl
-	push	ix
-	ld	a, (ti.penRow)
-	push	af
-	ld.sis	de, (ti.penCol & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawFGColor & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawBGColor & $FFFF)
-	push	de
-	ld	a, 40
-	ld	(ti.penRow), a
-	ld	de, 200
-	ld.sis	(ti.penCol & $FFFF), de
-	ld	de, $FFFF
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	ld	hl, osSizeMenu_dbgBlank
-	call	ti.VPutS
-	pop	de
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.penCol & $FFFF), de
-	pop	af
-	ld	(ti.penRow), a
-	pop	ix
-	pop	hl
-	pop	de
-	pop	bc
-	ret
-osSizeMenu_dbgBlank:
-	db	"BBBBBBBBB", 0
 
-; DEBUG: hl -> bytes; draws the first 6 as 12 hex digits at (150, 40). Keeps every register and
-; the OS pen/colors. Uses _os_size_menu_buf + 0..12 (free at the call site).
-osSizeMenu_dbgHexDump:
-	push	bc
-	ld	bc, 6 * 256 + 40
-	call	osSizeMenu_dbgHexDumpY
-	pop	bc
-	ret
-; hl -> bytes, b = byte count (max 6), c = pen row (y); draws the hex at x = 150.
-osSizeMenu_dbgHexDumpY:
-	push	af
-	push	bc
-	push	de
-	push	hl
-	push	ix
-	ld	de, _os_size_menu_buf
-osSizeMenu_hexLoop:
-	ld	a, (hl)
-	inc	hl
-	push	af
-	rrca
-	rrca
-	rrca
-	rrca
-	call	osSizeMenu_hexNib
-	pop	af
-	call	osSizeMenu_hexNib
-	djnz	osSizeMenu_hexLoop
-	xor	a, a
-	ld	(de), a
-	ld	a, (ti.penRow)
-	push	af
-	ld.sis	de, (ti.penCol & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawFGColor & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawBGColor & $FFFF)
-	push	de
-	ld	a, c
-	ld	(ti.penRow), a
-	ld	de, 150
-	ld.sis	(ti.penCol & $FFFF), de
-	ld	de, $0000
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	ld	de, $FFFF
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	ld	hl, _os_size_menu_buf
-	call	ti.VPutS
-	pop	de
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.penCol & $FFFF), de
-	pop	af
-	ld	(ti.penRow), a
-	pop	ix
-	pop	hl
-	pop	de
-	pop	bc
-	pop	af
-	ret
-osSizeMenu_hexNib:
-	and	a, $0F
-	add	a, '0'
-	cp	a, '9' + 1
-	jr	c, osSizeMenu_hexPut
-	add	a, 7
-osSizeMenu_hexPut:
-	ld	(de), a
-	inc	de
-	ret
-
-; DEBUG: after an OS call: draws HL and DE (3 bytes each, lowest first) at (150, c) and the carry
-; flag (0/1) at (270, c). Keeps HL and DE.
-osSizeMenu_dbgShowRegs:
-	ld	a, '0'
-	jr	nc, osSizeMenu_showNC
-	inc	a
-osSizeMenu_showNC:
-	ld	(_os_size_menu_tenth), a
-	push	de
-	push	hl
-	ld	hl, 0
-	add	hl, sp				; hl -> [HL: 3 bytes][DE: 3 bytes]
-	ld	b, 6
-	call	osSizeMenu_dbgHexDumpY
-	ld	a, (_os_size_menu_tenth)
-	call	osSizeMenu_dbgTraceY
-	pop	hl
-	pop	de
-	ret
-
-; DEBUG: a = one character, drawn at (270, 40). Keeps every register and the OS pen/colors.
-; Uses _os_size_menu_buf + 0/1 only (free at every call site).
-osSizeMenu_dbgTrace:
-	push	bc
-	ld	c, 40
-	call	osSizeMenu_dbgTraceY
-	pop	bc
-	ret
-; a = char, c = pen row (y); draws at x = 270.
-osSizeMenu_dbgTraceY:
-	push	af
-	push	bc
-	push	de
-	push	hl
-	push	ix
-	ld	(_os_size_menu_buf), a
-	xor	a, a
-	ld	(_os_size_menu_buf + 1), a
-	ld	a, (ti.penRow)
-	push	af
-	ld.sis	de, (ti.penCol & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawFGColor & $FFFF)
-	push	de
-	ld.sis	de, (ti.drawBGColor & $FFFF)
-	push	de
-	ld	a, c
-	ld	(ti.penRow), a
-	ld	de, 270
-	ld.sis	(ti.penCol & $FFFF), de
-	ld	de, $0000
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	ld	de, $FFFF
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	ld	hl, _os_size_menu_buf
-	call	ti.VPutS
-	pop	de
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	pop	de
-	ld.sis	(ti.penCol & $FFFF), de
-	pop	af
-	ld	(ti.penRow), a
-	pop	ix
-	pop	hl
-	pop	de
-	pop	bc
-	pop	af
-	ret
-	.endif
-
-; Text buffer = 8 spaces (DE -> start of the buffer, then falls into the padding loop).
-osSizeMenu_blank:
-	ld	de, _os_size_menu_buf
 ; DE -> end of the text: pad with spaces up to 14 characters, then the 0. (The built-in font's
 ; space is only ~2 px wide, so 8 characters did not cover the old text; buf + 15 is kept.)
 osSizeMenu_pad:
@@ -1126,21 +817,6 @@ osSizeMenu_padEnd:
 	xor	a, a
 	ld	(de), a
 	ret
-
-; A = menu row: blank that row's size column.
-osSizeMenu_paintBlank:
-	ld	hl, osSizeMenu_nothing
-	ld	c, 0
-	jp	_asm_osTheme_row
-osSizeMenu_nothing:
-	db	0
-
-; A = menu row (0-8): paint the icon and _os_size_menu_buf on that row (osTheme.s).
-osSizeMenu_paintAt:
-	ld	hl, _os_size_menu_icon
-	ld	c, (hl)
-	ld	hl, _os_size_menu_buf
-	jp	_asm_osTheme_row
 
 ; de -> the second length byte of the hovered program, hl = its data length: picks the icon
 ; from the first bytes, the same way the shell classifies programs (program_kind.h).

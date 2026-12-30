@@ -25,31 +25,25 @@ static int under(void)
 
 static void paint(int i, bool on)
 {
-    int y = ROW_Y(i);
-    uint8_t ink = on ? PAL_ON_SUN : PAL_INK;
-    card(8, y, 304, 28);
-    if (on) {
-        gfx_SetColor(PAL_SUN);
-        gfx_FillRectangle(10, y, 300, 28);
-        gfx_FillRectangle(8, y + 2, 304, 24);
-    }
-    text(titles[i], 20, y + 10, ink);
-    text_right(choices[i][*value(i)], 300, y + 10, ink);
+    uint8_t ink;
+    gfx_SetColor(PAL_CARD);
+    gfx_FillRectangle(12, ROW_Y(i), 296, 28);
+    ink = row(ROW_Y(i), 12, 296, 28, on);
+    text(titles[i], 20, ROW_Y(i) + 10, ink);
+    text_right(choices[i][*value(i)], 300, ROW_Y(i) + 10, ink);
 }
 
 static void item(int i, bool on)
 {
-    sky_draw(ROW_Y(i), ROW_Y(i) + 28);
     paint(i, on);
-    gfx_BlitRectangle(gfx_buffer, 8, ROW_Y(i), 304, 28);
+    gfx_BlitRectangle(gfx_buffer, 12, ROW_Y(i), 296, 28);
 }
 
 static void draw(void)
 {
     int i, hot = under();
     for (i = 0; i < ROWS; i++) paint(i, i == hot);
-    card(8, 138, 304, 24);
-    text("Click a line to change it.", 20, 146, PAL_SOFT);
+    text("Click a line to change it.", 20, 214, PAL_SOFT);
 }
 
 static bool input(bool click)

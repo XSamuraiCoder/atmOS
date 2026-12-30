@@ -1,4 +1,4 @@
-/* Files: the programs, a card for each, as in the TI-OS menus. Click one, or press its number,
+/* Files: the programs, a row for each, as in the TI-OS menus. Click one, or press its number,
  * to run it; a letter jumps to the programs starting with it. */
 #include <fileioc.h>
 #include <graphx.h>
@@ -11,8 +11,8 @@
 #define MAX_FILES 120
 #define PER_PAGE  7
 #define ROW_Y(i)  (32 + (i) * 24)
-#define ROW_X     8
-#define ROW_W     304
+#define ROW_X     12
+#define ROW_W     296
 #define FOOT_Y    206
 
 static struct { char name[9]; uint8_t type, kind; unsigned size; } files[MAX_FILES];
@@ -111,17 +111,14 @@ static void place(int i, int *x, int *y, int *w, int *h)
 static void paint(int i, bool on)
 {
     int f = at / PER_PAGE * PER_PAGE + i, x, y, w, h;
-    uint8_t ink = on ? PAL_ON_SUN : PAL_INK;
+    uint8_t ink;
     char s[12];
 
     if (i < PER_PAGE && f >= count) return;
     place(i, &x, &y, &w, &h);
-    card(x, y, w, h);
-    if (on) {
-        gfx_SetColor(PAL_SUN);
-        gfx_FillRectangle(x + 2, y, w - 4, h);
-        gfx_FillRectangle(x, y + 2, w, h - 4);
-    }
+    gfx_SetColor(PAL_CARD);
+    gfx_FillRectangle(x, y, w, h);
+    ink = row(y, x, w, h, on);              /* only the highlighted one stands out */
     if (i >= PER_PAGE) {
         const char *label = i == PER_PAGE ? "Previous" : "Next";
         text(label, x + (w - text_width(label)) / 2, y + 7, ink);
@@ -152,15 +149,8 @@ static void item(int i, bool on)
 {
     int x, y, w, h;
     place(i, &x, &y, &w, &h);
-    sky_draw(y, y + h);                     /* what shows at the rounded corners */
-    if (i >= PER_PAGE) {                    /* the other button shares these rows */
-        paint(PER_PAGE, i == PER_PAGE && on);
-        paint(PER_PAGE + 1, i == PER_PAGE + 1 && on);
-        gfx_BlitRectangle(gfx_buffer, 0, y, 320, h);
-    } else {
-        paint(i, on);
-        gfx_BlitRectangle(gfx_buffer, x, y, w, h);
-    }
+    paint(i, on);
+    gfx_BlitRectangle(gfx_buffer, x, y, w, h);
 }
 
 static void draw(void)
@@ -168,7 +158,6 @@ static void draw(void)
     int i, hot = under();
 
     if (!count) {
-        card(ROW_X, 32, ROW_W, 40);
         text("No programs yet. Send one to the calculator.", ROW_X + 12, 48, PAL_INK);
         return;
     }
