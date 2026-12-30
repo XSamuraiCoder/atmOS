@@ -16,6 +16,8 @@
 	.global	_asm_osMenu_row
 	.global	_asm_osMenu_blank
 	.global	_asm_osMenu_named
+	.global	_asm_osMenu_sayEmpty
+	.global	_asm_osMenu_saidEmpty
 	.extern	_asm_osTheme_icon
 	.extern	_asm_osTheme_char
 
@@ -93,6 +95,34 @@ _asm_osMenu_blank:
 	ld	bc, 320
 	ld	a, osMenu_pitch
 	jp	osMenu_rect
+
+; The empty EDIT tab's line. A pixel one shade off white tells that it is still on screen.
+.equ	osMenu_emptyMark, osMenu_vram + (osMenu_top + 10) * 640 + 2
+.equ	osMenu_offWhite, $FFDF
+
+_asm_osMenu_sayEmpty:
+	push	ix
+	ld	ix, osMenu_plain
+	ld	de, osMenu_vram + (osMenu_top + 3) * 640 + 12 * 2
+	ld	hl, osMenu_empty
+	call	osMenu_text
+	pop	ix
+	ld	hl, osMenu_emptyMark
+	ld	(hl), osMenu_offWhite & $FF
+	inc	hl
+	ld	(hl), osMenu_offWhite >> 8
+	ret
+; Z when it is on screen
+_asm_osMenu_saidEmpty:
+	ld	hl, (osMenu_emptyMark)
+	ld	a, l
+	cp	a, osMenu_offWhite & $FF
+	ret	nz
+	ld	a, h
+	cp	a, osMenu_offWhite >> 8
+	ret
+osMenu_empty:
+	db	"No programs yet to edit", 0
 
 ; a = row, the program's name in OP1, its size text in _os_size_menu_buf, its icon kind in
 ; _os_size_menu_icon

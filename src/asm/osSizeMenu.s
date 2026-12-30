@@ -24,6 +24,8 @@
 	.extern	_asm_osMenu_row
 	.extern	_asm_osMenu_blank
 	.extern	_asm_osMenu_named
+	.extern	_asm_osMenu_sayEmpty
+	.extern	_asm_osMenu_saidEmpty
 
 _asm_osSizeMenu_install:
 	ld	iy, ti.flags
@@ -301,7 +303,7 @@ osSizeMenu_appUnit:
 ;   buf + 15 = last painted row + 1 (0 = none)
 osSizeMenu_drawSelected:
 	call	osSizeMenu_hoverRow		; a = hovered row (0-8), carry = none found
-	jp	c, osSizeMenu_noSel
+	jp	c, osSizeMenu_noRow
 	ld	(_os_size_menu_row), a
 	call	osSizeMenu_changed		; Z: what is on screen is still right
 	ret	z
@@ -369,6 +371,48 @@ osSizeMenu_blankBelow:
 	call	_asm_osMenu_blank
 	jr	osSizeMenu_blankBelow
 
+; No row is highlighted. On EDIT that can mean there is nothing to edit: say so.
+osSizeMenu_noRow:
+	call	osSizeMenu_noSel
+	ld	a, (_os_menu_tab)
+	cp	a, 1
+	ret	nz
+	call	_asm_osMenu_saidEmpty		; Z: already on screen
+	ret	z
+	ld	hl, ti.OP1
+	ld	de, _os_menu_op1
+	ld	bc, 11
+	ldir
+	ld	hl, osSizeMenu_anyProgram
+	ld	de, ti.OP1
+	ld	bc, 11
+	ldir
+osSizeMenu_anyNext:
+	ld	iy, ti.flags
+	call	ti.FindAlphaUp
+	jr	c, osSizeMenu_nothingToEdit
+	call	osSizeMenu_listed
+	jr	nz, osSizeMenu_anyNext
+	jr	osSizeMenu_anyDone		; there is one
+osSizeMenu_nothingToEdit:
+	ld	a, 8
+	ld	(_os_menu_loop), a
+osSizeMenu_clearRows:
+	ld	a, (_os_menu_loop)
+	call	_asm_osMenu_blank
+	ld	hl, _os_menu_loop
+	dec	(hl)
+	jp	p, osSizeMenu_clearRows
+	call	_asm_osMenu_sayEmpty
+osSizeMenu_anyDone:
+	ld	hl, _os_menu_op1
+	ld	de, ti.OP1
+	ld	bc, 11
+	ldir
+	ret
+osSizeMenu_anyProgram:
+	db	ti.ProgObj, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+
 ; the NEW tab: one row
 osSizeMenu_newTab:
 	xor	a, a
@@ -381,7 +425,7 @@ osSizeMenu_newTab:
 	xor	a, a
 	ld	hl, osSizeMenu_createNew
 	call	_asm_osMenu_named
-	jr	osSizeMenu_blankBelow
+	jp	osSizeMenu_blankBelow
 osSizeMenu_createNew:
 	db	"Create New", 0
 
