@@ -13,3 +13,13 @@
 .equ	_os_size_menu_icon, 0xE30800 + 26
 .equ	_os_size_menu_art_dcs, 0xE30800 + 27
 .equ	_os_size_menu_art, 0xE30800 + 28
+.equ	_os_menu_op1, 0xE30800 + 31		; 11 bytes: the OS's OP1, kept while we walk
+.equ	_os_menu_loop, 0xE30800 + 42
+.equ	_os_menu_sig, 0xE30800 + 85		; 11 bytes: highlighted row, name and tab last drawn
+.equ	_os_menu_stock, 0xE30800 + 53		; $A5: leave the TI-OS menus as they are (Settings)
+.equ	_os_apps_op3, 0xE30800 + 54		; 11 bytes: the OS's OP3
+.equ	_os_apps_cur, 0xE30800 + 65		; 9 bytes: app on this row (name, 0 ended)
+.equ	_os_apps_best, 0xE30800 + 74		; 9 bytes: best neighbour so far
+.equ	_os_apps_prev, 0xE30800 + 83		; 1: looking upwards
+.equ	_os_menu_tab, 0xE30800 + 84
+.equ	_os_menu_name, 0xE30800 + 96

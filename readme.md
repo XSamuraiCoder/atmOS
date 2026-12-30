@@ -30,12 +30,17 @@ bottom edge to bring it back.
   bar, `math` has to-fraction, to-decimal, absolute value, cube, cube root and factorial,
   `alpha` `3` is theta, and `2nd` `alpha` locks alpha. Storing into variables is not possible.
 - **Notes** is one pad, saved as you type.
-- **Settings** chooses the colors (following the sun, light, or dark) and the clock.
+- **Settings** chooses the colors (following the sun, light, or dark), the clock, and whether
+  TI-OS shows atmOS's menus or its own.
 
-After atmOS has run once, TI-OS shows a clock in the status bar, and in the PRGM and Apps menus
-the size and icon of the selected item. On OS 5.5 and later this is also what lets assembly and C
-programs run from the PRGM menu.
+After atmOS has run once, TI-OS shows a clock in the status bar, and the PRGM and Apps
+menus are drawn in atmOS's style: each item's number, icon, name and size. On
+OS 5.5 and later the hooks are also what lets assembly and C programs run from the PRGM menu.
 
 The installer follows TIpy-asm's, ported to C. The flash routines are CE-Programming/app_tools'
 (`installer/UPSTREAM.txt`), and the program runner and OS hooks come from atmOS (GPL-3.0, adapted
 from CEaShell).
+
+## License
+
+GPL-3.0. Credits are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

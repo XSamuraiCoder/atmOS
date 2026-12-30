@@ -19,7 +19,7 @@ enum {
 };
 
 enum { LOOK_DYNAMIC, LOOK_LIGHT, LOOK_DARK };
-typedef struct { uint8_t look, clock24; } settings_t;
+typedef struct { uint8_t look, clock24, stock; } settings_t;      /* stock: TI-OS's own menus */
 extern settings_t cfg;
 
 /* ---- the one grid every screen uses ---- */
@@ -39,8 +39,8 @@ void sky_draw(int y0, int y1);          /* rows y0 .. y1-1 of the gradient */
 void text(const char *s, int x, int y, uint8_t color);          /* y = top of the capitals */
 void text_right(const char *s, int right, int y, uint8_t color);
 int  text_width(const char *s);
-/* a list row: highlighted when selected; text goes on it in the returned color */
-uint8_t row(int y, bool selected);
+/* a list row: a bar behind it when selected; text goes on it in the returned color */
+uint8_t row(int y, int x, int w, int h, bool selected);
 char *put_time(char *d, int minutes);   /* "14:05" or "2:05", per the setting */
 
 /* ---- the pointer ---- */
@@ -67,6 +67,7 @@ typedef struct {
 } app_t;
 extern const app_t files_app, calc_app, notes_app, settings_app;
 
+void menus_setting(void);                /* tell the TI-OS hooks which menus to show */
 void run_program(const char *name, uint8_t type);               /* does not come back */
 
 #endif

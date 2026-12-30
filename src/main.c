@@ -28,7 +28,7 @@ static const uint8_t font_data[] = {
 #include "font.inc"
 };
 
-settings_t cfg = { LOOK_DYNAMIC, 0 };
+settings_t cfg = { LOOK_DYNAMIC, 0, 0 };
 
 static const app_t *const apps[] = { &files_app, &calc_app, &notes_app, &settings_app };
 #define APP_COUNT 4
@@ -76,13 +76,12 @@ void text_right(const char *s, int right, int y, uint8_t color)
     text(s, right - text_width(s), y, color);
 }
 
-uint8_t row(int y, bool is_selected)
+uint8_t row(int y, int x, int w, int h, bool is_selected)
 {
     if (!is_selected) return PAL_INK;
-    card(MARGIN - 6, y, LINE_W + 12, ROW_H - 2);
-    gfx_SetColor(PAL_SUN);
-    gfx_FillRectangle(MARGIN - 4, y, LINE_W + 8, ROW_H - 2);
-    gfx_FillRectangle(MARGIN - 6, y + 2, LINE_W + 12, ROW_H - 6);
+    gfx_SetColor(PAL_SUN);                          /* a bar with its corners nipped */
+    gfx_FillRectangle(x + 2, y, w - 4, h);
+    gfx_FillRectangle(x, y + 2, w, h - 4);
     return PAL_ON_SUN;
 }
 
@@ -332,7 +331,7 @@ static void load_settings(void)
     settings_t s;
     uint8_t h = ti_Open(SETTINGS_VAR, "r");
     if (!h) return;
-    if (ti_Read(&s, sizeof s, 1, h) == 1 && s.look <= LOOK_DARK && s.clock24 < 2) cfg = s;
+    if (ti_Read(&s, sizeof s, 1, h) == 1 && s.look <= LOOK_DARK && s.clock24 < 2 && s.stock < 2) cfg = s;
     ti_Close(h);
 }
 
@@ -456,6 +455,7 @@ static void shell(void)
     fontlib_SetTransparency(true);
     fontlib_SetNewlineOptions(0);
     load_settings();
+    menus_setting();
     sky_colors();
     sky_setup();
     scan();
@@ -518,6 +518,12 @@ static bool libraries_ready(void)
     while (os_GetCSC()) {}
     while (!os_GetCSC()) {}
     return false;
+}
+
+void menus_setting(void)
+{
+    /* the hooks read this while atmOS is closed (src/asm/include/hook_vars.inc) */
+    *(volatile uint8_t *)(0xE30800 + 53) = cfg.stock ? 0xA5 : 0;
 }
 
 static void start(void)
