@@ -48,5 +48,5 @@ KNOWN ISSUES
 
 LICENSE
 
-GPL-3.0 (LICENSE). Source: https://github.com/coolprojects123/atmOS
+GPL-3.0 (LICENSE). Source: https://github.com/XSamuraiCoder/atmOS
 Credits are in THIRD_PARTY_NOTICES.txt; the font licenses are beside the fonts.
