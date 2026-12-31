@@ -13,9 +13,10 @@
 #define FONT_TALL 18                    /* and no taller, to fit the rows */
 /* where asm/plugins.s looks for the hooks' variable names (asm/include/hook_vars.inc) */
 #define HOOK_NAMES ((char *)(0xE30800 + 112))
+#define MENU_NAME  ((char *)(0xE30800 + 160))
 
 typedef struct { char var[9], name[9]; } plugin_t;
-enum { THEME, APP, HOOK, KINDS };
+enum { THEME, APP, HOOK, MENU, KINDS };
 static plugin_t found[KINDS][MAX_EACH];
 static uint8_t count[KINDS];
 static struct { char name[9]; unsigned at; } fonts[MAX_FONTS];     /* at: where in the pack */
@@ -60,7 +61,7 @@ static void fonts_scan(void)
 
 void plugins_scan(void)
 {
-    static const char letters[KINDS] = { 'T', 'A', 'H' };
+    static const char letters[KINDS] = { 'T', 'A', 'H', 'M' };
     void *vat = NULL;
     const char *var;
     int i, k;
@@ -68,6 +69,7 @@ void plugins_scan(void)
     fonts_scan();
     memset(count, 0, sizeof count);
     memset(HOOK_NAMES, 0, MAX_EACH * 9);
+    memset(MENU_NAME, 0, 9);
     while ((var = ti_DetectVar(&vat, "ATP", OS_TYPE_APPVAR))) {
         char head[PLUGIN_HEAD];
         uint8_t h = ti_Open(var, "r");
@@ -84,6 +86,7 @@ void plugins_scan(void)
         }
     }
     for (i = 0; i < count[HOOK]; i++) strcpy(HOOK_NAMES + 9 * i, found[HOOK][i].var);
+    if (count[MENU]) strcpy(MENU_NAME, found[MENU][0].var);
 }
 
 /* copies what follows the header to `to`; 0 if that is more than `max`, or it cannot */
@@ -99,6 +102,8 @@ static unsigned body(int kind, int i, void *to, unsigned max)
     ti_Close(h);
     return size;
 }
+
+bool plugin_menus(void) { return count[MENU] != 0; }
 
 int theme_count(void) { return count[THEME]; }
 const char *theme_name(int i) { return found[THEME][i].name; }

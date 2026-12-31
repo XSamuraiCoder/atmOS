@@ -29,7 +29,8 @@ static const char *choice(int s, int c)
     return c ? "TI-OS" : "atmOS";
 }
 
-static int rows(void)  { return page < 0 ? SETTINGS : choices(page); }
+/* the last line, TI-OS menus, is only there with a plugin that draws them */
+static int rows(void)  { return page < 0 ? SETTINGS - !plugin_menus() : choices(page); }
 static int row_y(int i) { return page < 0 ? 36 + i * 28 : 56 + i * 22; }
 static int row_h(void)  { return page < 0 ? 26 : 22; }
 

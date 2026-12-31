@@ -6,6 +6,8 @@
 
 void plugins_scan(void);                                /* once, before anything else here */
 
+bool plugin_menus(void);                                /* is there a TI-OS menu plugin? */
+
 int theme_count(void);
 const char *theme_name(int i);
 bool theme_read(int i, void *look, unsigned size);

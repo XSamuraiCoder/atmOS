@@ -44,10 +44,10 @@ bottom edge to bring it back. An app is a window; its red button closes it.
   `alpha` `3` is theta, and `2nd` `alpha` locks alpha. Storing into variables is not possible.
 - **Notes** is one pad, saved as you type.
 - **Settings** chooses the colors (following the sun, light, dark, or a theme), the font, the
-  clock, and whether TI-OS shows atmOS's menus or its own. Click a line for its choices.
+  clock, and, with the menu plugin, whether TI-OS shows atmOS's menus or its own. Click a line for its choices.
 
-After atmOS has run once, TI-OS shows a clock in the status bar, and the PRGM and Apps
-menus are drawn in atmOS's style: each item's number, icon, name and size. On
+After atmOS has run once, TI-OS shows a clock in the status bar. With the menu plugin (`MENUS.8xv`),
+the PRGM and Apps menus are also drawn in atmOS's style: each item's number, icon, name and size. On
 OS 5.5 and later the hooks are also what lets assembly and C programs run from the PRGM menu.
 
 The installer follows TIpy-asm's, ported to C. The flash routines are CE-Programming/app_tools'
@@ -57,7 +57,7 @@ from CEaShell).
 ## Plugins
 
 A plugin is an AppVar. Send it, then run atmOS once; delete it to remove it. `make plugins` builds
-these into `bin/plugins/`: the Calc app, the Sunset, Ocean and Forest themes, and atmOS 1's four
+these into `bin/plugins/`: the Calc app, the TI-OS menus, the Sunset, Ocean and Forest themes, and atmOS 1's four
 fonts (Open Sans as `SANSERIF`, Fredoka, Space Grotesk as `GROTESK`, Bungee).
 
 A plugin begins `ATP`, a kind letter, and a 9 byte name; up to four of each kind are used, and six font packs.
@@ -66,6 +66,7 @@ A plugin begins `ATP`, a kind letter, and a 9 byte name; up to four of each kind
 | --- | --- | --- |
 | `T` theme | 10 RGB colors; picked in Settings under Colors | `plugins/themes/sunset.s` |
 | `A` app | code loaded at `0xD30100`, in free RAM; gets a table of drawing calls (`src/atmos_plugin.h`) | `plugins/apps/calc.c` |
+| `M` menus | code linked to run at `0xD30100` while the PRGM or Apps menu is up; only the first is used | `plugins/menus/` |
 | `H` hook | position-independent code, run whenever TI-OS polls for a key | |
 
 Fonts are ordinary `fontlibc` font packs (`FONTPACK` AppVars), picked in Settings under Font. Make
@@ -83,7 +84,7 @@ so a broken one can crash the calculator.
 | Folder | Holds |
 | --- | --- |
 | `src/`, `installer/` | the app and its installer |
-| `plugins/` | `apps/`, `themes/` and `fonts/`, and how they are built |
+| `plugins/` | `apps/`, `menus/`, `themes/` and `fonts/`, and how they are built |
 | `build/` | the release's `readme.txt` and packer, the app icon, and the asset generators |
 | `screenshots/` | the pictures above |
 

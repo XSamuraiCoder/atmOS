@@ -18,6 +18,8 @@ Send any of these, then open atmOS. To remove one, delete its AppVar.
 
   apps     CALC       the calculator. It is not built in: send it to
                       get the Calc icon in the dock.
+  menus    MENUS      atmOS's PRGM and Apps menus in TI-OS. Without it those
+                      menus stay as TI-OS draws them.
   themes   SUNSET, OCEAN, FOREST
                       pick in Settings, under Colors
   fonts    SANSERIF (Open Sans), FREDOKA, GROTESK (Space Grotesk),

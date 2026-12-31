@@ -14,6 +14,7 @@ def files():
     for path in [ROOT / "bin/clibs.8xg", ROOT / "bin/ATMOS.8xp", *ROOT.glob("bin/atmOS.*.8xv")]:
         yield f"install/{path.name}", path
     yield "apps/CALC.8xv", ROOT / "bin/plugins/CALC.8xv"
+    yield "menus/MENUS.8xv", ROOT / "bin/plugins/MENUS.8xv"
     for name in THEMES:
         yield f"themes/{name}.8xv", ROOT / f"bin/plugins/{name}.8xv"
     for name in FONTS:

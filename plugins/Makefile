@@ -9,12 +9,22 @@ CFLAGS := -S -Oz -Wall -Wextra -nostdinc -isystem $(CEDEV)/include -I../src -D__
           -fno-autolink -fno-addrsig -ffunction-sections -fdata-sections -mllvm -z80-gas-style
 
 vpath %.c apps
-vpath %.s themes
+vpath %.s themes menus
 
-all: $(addprefix $(OUT)/,CALC.8xv SUNSET.8xv OCEAN.8xv FOREST.8xv \
+all: $(addprefix $(OUT)/,CALC.8xv MENUS.8xv SUNSET.8xv OCEAN.8xv FOREST.8xv \
      SANSERIF.8xv FREDOKA.8xv GROTESK.8xv BUNGEE.8xv)
 
 $(OUT)/CALC.8xv: $(OBJ)/calc.bin
+$(OUT)/MENUS.8xv: $(OBJ)/menus.bin
+
+# the TI-OS menus: linked to run where atmOS's hook copies it
+MENU_OBJS := $(addprefix $(OBJ)/,menus.o rows.o draw.o)
+$(OBJ)/menus.o $(OBJ)/rows.o $(OBJ)/draw.o: $(OBJ)/%.o: menus/%.s ../src/asm/include/hook_vars.inc menus/art.inc
+	@mkdir -p $(OBJ)
+	$(TOOLS)as -march=ez80+full -I .. -I menus $< -o $@
+$(OBJ)/menus.bin: $(MENU_OBJS) menus/menu.ld
+	$(TOOLS)ld -T menus/menu.ld $(MENU_OBJS) -o $(OBJ)/menus.elf
+	$(TOOLS)objcopy -O binary $(OBJ)/menus.elf $@
 $(OUT)/SUNSET.8xv: $(OBJ)/sunset.bin
 $(OUT)/OCEAN.8xv: $(OBJ)/ocean.bin
 $(OUT)/FOREST.8xv: $(OBJ)/forest.bin

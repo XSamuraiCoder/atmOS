@@ -1,7 +1,7 @@
 ;--------------------------------------
 ;
 ; atmOS - plugins.s
-; The hook plugins: each is called from the GetCSC hook
+; Finding plugins, and the hook plugins: each of those is called from the GetCSC hook
 ; (osSizeMenu.s), in place, in RAM or in the archive, so its code must be position independent.
 ;
 ;--------------------------------------
@@ -10,6 +10,7 @@
 	.include	"src/asm/include/hook_vars.inc"
 
 	.global	_asm_plugin_hooks
+	.global	_asm_plugin_find
 
 .equ	plugins_appVar, $15
 
@@ -54,9 +55,21 @@ plugins_next:
 
 ; hl -> a variable name, 0 ended; ix as above
 plugins_one:
+	ld	c, 'H'
+	call	_asm_plugin_find
+	ret	c
+	ld	b, (ix + 10)
+	ld	a, (ix + 13)
+	jp	(hl)
+
+; hl -> a variable name, 0 ended, c = the kind wanted. Returns hl -> what follows the plugin's
+; header and bc = its length, or carry set. Uses OP1.
+_asm_plugin_find:
 	ld	a, (hl)
 	or	a, a
+	scf
 	ret	z
+	push	bc				; the kind
 	ld	de, ti.OP1
 	ld	a, plugins_appVar
 	ld	(de), a
@@ -80,7 +93,7 @@ plugins_find:
 	call	ti.ChkFindSym
 	pop	ix
 	pop	bc
-	ret	c
+	jr	c, plugins_no
 	push	bc
 	call	ti.ChkInRam
 	pop	bc
@@ -92,25 +105,41 @@ plugins_find:
 	ld	c, a
 	add	hl, bc
 plugins_data:
+	ld	bc, 0
+	ld	c, (hl)
 	inc	hl
+	ld	b, (hl)
 	inc	hl
+	pop	de				; e = the kind
 	ld	a, (hl)
 	cp	a, 'A'
-	ret	nz
+	jr	nz, plugins_not
 	inc	hl
 	ld	a, (hl)
 	cp	a, 'T'
-	ret	nz
+	jr	nz, plugins_not
 	inc	hl
 	ld	a, (hl)
 	cp	a, 'P'
-	ret	nz
+	jr	nz, plugins_not
 	inc	hl
 	ld	a, (hl)
-	cp	a, 'H'
-	ret	nz
+	cp	a, e
+	jr	nz, plugins_not
 	ld	de, 10			; past the kind and the name
 	add	hl, de
-	ld	b, (ix + 10)
-	ld	a, (ix + 13)
-	jp	(hl)
+	push	hl
+	push	bc
+	pop	hl
+	ld	de, -13
+	add	hl, de
+	push	hl
+	pop	bc
+	pop	hl
+	or	a, a				; found
+	ret
+plugins_no:
+	pop	bc
+plugins_not:
+	scf
+	ret

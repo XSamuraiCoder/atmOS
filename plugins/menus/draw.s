@@ -1,0 +1,167 @@
+; The menus' characters, pictures and icons, drawn straight to the OS's 16 bpp screen.
+	.assume	adl=1
+	.include	"src/asm/include/equates.inc"
+	.include	"src/asm/include/hook_vars.inc"
+
+	.global	_asm_osTheme_icon
+	.global	_asm_osTheme_char
+
+	.section	.text
+
+; draw one glyph: hl -> advance, 14 rows; de = screen address of its top left pixel;
+; ix -> foreground (2 bytes), background (2 bytes). de returns advanced by the width.
+osTheme_glyph:
+	ld	c, (hl)
+	inc	hl
+	push	de
+	ld	a, 14
+osTheme_glyphRow:
+	push	af
+	ld	a, (hl)
+	inc	hl
+	push	hl
+	push	de
+	ex	de, hl			; hl = screen
+	ld	e, a			; e = the row's pixels
+	ld	b, c
+osTheme_pixel:
+	sla	e
+	jr	c, osTheme_ink
+	ld	a, (ix + 2)
+	ld	(hl), a
+	inc	hl
+	ld	a, (ix + 3)
+	jr	osTheme_put
+osTheme_ink:
+	ld	a, (ix + 0)
+	ld	(hl), a
+	inc	hl
+	ld	a, (ix + 1)
+osTheme_put:
+	ld	(hl), a
+	inc	hl
+	djnz	osTheme_pixel
+	pop	de
+	ld	hl, 640
+	add	hl, de
+	ex	de, hl			; de = next line
+	pop	hl
+	pop	af
+	dec	a
+	jr	nz, osTheme_glyphRow
+	pop	hl			; hl = where the glyph began
+	ld	de, 0
+	ld	e, c
+	add	hl, de
+	add	hl, de
+	ex	de, hl
+	ret
+
+; a = character (space to K) in the menu's size, drawn at de with the colours at ix
+_asm_osTheme_char:
+osTheme_char:
+	sub	a, ' '
+	ld	l, a
+	ld	h, 15
+	mlt	hl
+	ld	bc, osTheme_font
+	add	hl, bc
+	jp	osTheme_glyph
+
+; a 16 x 16 picture, one byte per pixel, drawn 18 x 18 (its 5th and 12th rows and columns are
+; doubled): hl -> pixels, de = screen, bc -> 2 byte color per value
+osTheme_art:
+	push	ix
+	push	hl
+	pop	ix
+	ld	a, 16
+osTheme_artRow:
+	push	af
+	call	osTheme_artLine
+	pop	af
+	cp	a, 12
+	jr	z, osTheme_artAgain
+	cp	a, 5
+	jr	nz, osTheme_artNext
+osTheme_artAgain:
+	push	af
+	lea	ix, ix - 16
+	call	osTheme_artLine
+	pop	af
+osTheme_artNext:
+	dec	a
+	jr	nz, osTheme_artRow
+	pop	ix
+	ret
+osTheme_artLine:
+	.irp	column, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+	call	osTheme_artPixel
+	.if	\column == 4 || \column == 11
+	dec	ix
+	call	osTheme_artPixel
+	.endif
+	.endr
+	ld	hl, 640 - 36
+	add	hl, de
+	ex	de, hl
+	ret
+osTheme_artPixel:
+	ld	l, (ix + 0)
+	inc	ix
+	ld	h, 2
+	mlt	hl
+	add	hl, bc
+	ld	a, (hl)
+	ld	(de), a
+	inc	hl
+	inc	de
+	ld	a, (hl)
+	ld	(de), a
+	inc	de
+	ret
+
+; the icon of kind a (1-5), or the item's own, on the row whose text starts at de. Keeps de.
+_asm_osTheme_icon:
+osTheme_icon:
+	ld	hl, (_os_size_menu_art)
+	ld	bc, 0
+	push	af
+	or	a, a
+	sbc	hl, bc
+	jr	z, osTheme_typeIcon
+	pop	af
+	ld	bc, osTheme_tiColors
+	ld	a, (_os_size_menu_art_dcs)
+	or	a, a
+	jr	z, osTheme_drawIcon
+	ld	bc, osTheme_dcsColors - 2 * '0'
+	jr	osTheme_drawIcon
+osTheme_typeIcon:
+	pop	af
+	dec	a
+	ld	l, a
+	ld	h, 4
+	mlt	hl
+	ld	bc, osTheme_iconColors
+	add	hl, bc
+	push	hl			; its colors
+	ld	hl, 0
+	ld	h, a			; hl = 256 * type
+	ld	bc, osTheme_icons
+	add	hl, bc
+	pop	bc
+osTheme_drawIcon:
+	push	de
+	push	hl
+	ld	hl, -640 * 2 + 2	; two lines up, one pixel in
+	add	hl, de
+	ex	de, hl
+	pop	hl
+	call	osTheme_art
+	pop	de
+	ret
+
+osTheme_black:
+	db	$00, $00, $FF, $FF
+
+	.include	"art.inc"

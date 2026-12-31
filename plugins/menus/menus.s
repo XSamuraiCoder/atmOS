@@ -1,88 +1,29 @@
 ;--------------------------------------
 ;
-; atmOS - osSizeMenu.s
-; Shows size of the currently selected program in PRGM EXEC,
-; and app sizes in the Apps menu.
+; atmOS - the MENUS plugin: TI-OS's PRGM and Apps menus, redrawn with a number, icon, name and
+; size on every row. atmOS's hook copies it to RAM and calls it while one of those menus is up.
 ;
 ; APPS MENU LOOKUP: the hovered app is named by ti.progCurrent ($14 + name, empty name on
 ; Finance..., which is an OS menu entry and not a flash app). ti.FindAppStart turns that name
 ; into the header, the same pair the OS uses itself (OS 5.8.5, $24325). Never map a menu row to
-; an app by walking with ti.FindAppUp: the OS builds this menu with FindAppCustom A = $0D
-; (case-insensitive, filtered), while FindAppUp is case-sensitive and unfiltered, so the two
-; orders differ, and a row number also stops naming an app once the list scrolls.
+; an app by walking with ti.FindAppUp alone: the OS builds this menu case-insensitively, while
+; FindAppUp's order differs.
 ;
 ;--------------------------------------
 	.assume	adl=1
 	.include	"src/asm/include/equates.inc"
 	.include	"src/asm/include/hook_vars.inc"
-	.ifndef OSSIZEMENU_DEBUG
-	.set	OSSIZEMENU_DEBUG, 0		; make DEBUG_SIZEMENU=1 defines it as 1; or set 1 here by hand
-	.endif
-	.global	_asm_osSizeMenu_install
-	.extern	_asm_plugin_hooks
-	.extern	_asm_osTheme_clock
-	.extern	_asm_osTheme_row
 	.extern	_asm_osMenu_row
 	.extern	_asm_osMenu_blank
 	.extern	_asm_osMenu_named
 	.extern	_asm_osMenu_sayEmpty
 	.extern	_asm_osMenu_saidEmpty
 
-_asm_osSizeMenu_install:
-	ld	iy, ti.flags
-	ld	hl, osSizeMenu_hook
-	jp	ti.SetGetCSCHook
+	.section	.header, "a"
+	.ascii	"ATPMMenus"
+	.byte	0, 0, 0, 0
 
-	.section	.text
-osSizeMenu_hook:
-	db	$83
-	call	_asm_plugin_hooks
-	push	af
-	cp	a, $1A
-	jr	z, osSizeMenu_update
-	pop	af
-	push	af			; keep the key for the tests below
-	; Only keys that close the menu or change tab hide the size. (Other nonzero values reach this
-	; hook too - a hide on "any key" erased the size right after it was drawn.)
-	cp	a, ti.skEnter
-	jr	z, osSizeMenu_keyHide
-	cp	a, ti.skClear
-	jr	z, osSizeMenu_keyHide
-	cp	a, ti.skLeft
-	jr	z, osSizeMenu_keyHide
-	cp	a, ti.skRight
-	jr	z, osSizeMenu_keyHide
-	cp	a, ti.skMode
-	jr	z, osSizeMenu_keyHide
-	cp	a, ti.skPrgm
-	jr	z, osSizeMenu_keyHide
-	cp	a, 39			; Apps (this toolchain has no ti.skApps)
-	jr	z, osSizeMenu_keyHide
-	jr	osSizeMenu_noKey
-osSizeMenu_keyHide:
-	ld	a, (_os_size_menu_buf + 15)
-	or	a, a
-	jr	z, osSizeMenu_noKey	; no size on screen
-	call	osSizeMenu_hideSlot
-osSizeMenu_noKey:
-	xor	a, a
-	ld	(_os_size_menu_flags), a
-	pop	af
-	cp	a, $1B
-	ret	nz
-	or	a, a
-	ld	a, b
-	ret
-
-osSizeMenu_update:
-	push	bc
-	push	de
-	push	hl
-	push	ix
-	call	_asm_osTheme_clock
-	ld	a, (_os_menu_stock)		; Settings: the OS's own menus
-	cp	a, $A5
-	jp	z, osSizeMenu_pass
+	.section	.entry, "ax"
 	ld	a, (ti.menuCurrent)
 	cp	a, ti.mProgramHome
 	jr	z, osSizeMenu_execMenu
@@ -125,15 +66,6 @@ osSizeMenu_isBlack:
 osSizeMenu_notExec:
 	call	osSizeMenu_noSel
 osSizeMenu_pass:
-	pop	ix
-	pop	hl
-	pop	de
-	pop	bc
-	pop	af
-	cp	a, $1B
-	ret	nz
-	or	a, a
-	ld	a, b
 	ret
 
 ; App header: first field is $80/$81 $0F, then a 4-byte big-endian length. Total app size =
@@ -1162,20 +1094,3 @@ osSizeMenu_emitNz:
 	ld	(_os_size_menu_begun), a
 	ret
 
-osSizeMenu_drawText:
-	ld	a, (_os_size_menu_row)
-	ld	l, a
-	ld	h, 20
-	mlt	hl
-	ld	de, 62
-	add	hl, de
-	ld	a, l
-	ld	(ti.penRow), a
-	ld	de, 152
-	ld.sis	(ti.penCol & $FFFF), de
-	ld	de, $0000
-	ld.sis	(ti.drawFGColor & $FFFF), de
-	ld	de, $FFFF
-	ld.sis	(ti.drawBGColor & $FFFF), de
-	ld	hl, _os_size_menu_buf
-	jp	ti.VPutS
