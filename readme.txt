@@ -16,12 +16,12 @@ PLUGINS
 
 Send any of these, then open atmOS. To remove one, delete its AppVar.
 
-  plugins/apps     CALC       the calculator. It is not built in: send it to
-                              get the Calc icon in the dock.
-  plugins/themes   SUNSET, OCEAN, FOREST
-                              pick in Settings, under Colors
-  plugins/fonts    SANSERIF (Open Sans), FREDOKA, GROTESK (Space Grotesk),
-                   BUNGEE     pick in Settings, under Font
+  apps     CALC       the calculator. It is not built in: send it to
+                      get the Calc icon in the dock.
+  themes   SUNSET, OCEAN, FOREST
+                      pick in Settings, under Colors
+  fonts    SANSERIF (Open Sans), FREDOKA, GROTESK (Space Grotesk),
+           BUNGEE     pick in Settings, under Font
 
 Other fontlibc font packs work too, up to 18 rows tall. Make your own from a
 TTF or OTF with cefont (pip install cefont):
