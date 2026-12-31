@@ -459,7 +459,10 @@ static int step(void)
         bool covered = dock_y < DOCK_DOWN && py >= dock_y;
         /* (Enter in an app that types, as Notes does, is typing, so there it clicks only the dock and "back") */
         if (hit(6, kb_Clear)) {
-            if (app->back && app->back()) return WINDOW;
+            if (app->back && app->back()) {
+                hover = under_pointer();        /* of the page now showing */
+                return WINDOW;
+            }
             go_home();
             redraw = SCREEN;
         } else if (click && over(0, 0, BACK_W, 28)) {
