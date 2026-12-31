@@ -1,8 +1,10 @@
 /* sky.c - the atmosphere: a gradient sky whose colors follow today's sun. */
 #include <graphx.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/rtc.h>
 #include "atmos.h"
+#include "plugins.h"
 
 /* Sunrise and sunset in minutes, the middle of each month, at about 40 degrees north in standard
  * time. The calculator knows no location and no summer time, so this is close, not exact. */
@@ -63,6 +65,7 @@ static void set(int slot, rgb_t c)
 
 void sky_colors(void)
 {
+    static look_t theme;                /* a theme plugin's bytes are a look_t */
     const look_t *l = &looks[cfg.look == LOOK_LIGHT ? 2 : cfg.look == LOOK_DARK ? 0
                                                         : part(sun_today())];
     static const rgb_t art[] = {        /* 22 .. 30, what art.c draws with */
@@ -71,6 +74,8 @@ void sky_colors(void)
     };
     int i;
 
+    if (cfg.look > LOOK_DARK && theme_read(cfg.look - LOOK_DARK - 1, &theme, sizeof theme))
+        l = &theme;
     for (i = 0; i < GRAD_N; i++) {
         int at = i * 4, k = at / (GRAD_N - 1), f = at % (GRAD_N - 1);
         rgb_t a = l->stop[k], b = l->stop[k < 4 ? k + 1 : 4];
@@ -104,7 +109,7 @@ void sky_colors(void)
 /* The screen's colors have only 32 levels each, so a plain ramp shows bands. An 8x8 ordered
  * dither that reaches a few steps to either side melts them. Each row repeats every 8 pixels, so
  * the 8 are worked out once, at the start, and drawing only copies them. */
-static uint8_t tile[240][8];
+static uint8_t (*tile)[8];             /* [240][8], on the heap to keep the app small */
 
 void sky_setup(void)
 {
@@ -116,6 +121,7 @@ void sky_setup(void)
     };
     int y, x;
 
+    tile = malloc(240 * sizeof *tile);
     for (y = 0; y < 240; y++) {
         int q = (int)((long)y * (GRAD_N - 1) * 64 / 239);
         for (x = 0; x < 8; x++) {

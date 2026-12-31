@@ -1,5 +1,6 @@
 /* Notes: one pad. It starts in letters; alpha switches to digits, 2nd switches capitals, Del
  * erases, Enter starts a line. Saved when the window closes, in the AppVar ATM2NOTE. */
+#include <stdlib.h>
 #include <fileioc.h>
 #include <graphx.h>
 #include <keypadc.h>
@@ -9,7 +10,7 @@
 #define NOTE_MAX 600
 #define LINES    9
 
-static char note[NOTE_MAX + 1];
+static char *note;                     /* NOTE_MAX + 1, on the heap */
 static int length;
 static bool digits, lower = true;
 
@@ -23,7 +24,10 @@ static void save(void)
 
 static void open(void)
 {
-    uint8_t h = ti_Open(NOTE_VAR, "r");
+    uint8_t h;
+
+    if (!note) note = malloc(NOTE_MAX + 1);
+    h = ti_Open(NOTE_VAR, "r");
     length = 0;
     if (h) {
         length = (int)ti_Read(note, 1, NOTE_MAX, h);
@@ -64,8 +68,7 @@ static void draw(void)
     }
     gfx_SetColor(PAL_SUN);
     gfx_FillRectangle(MARGIN + 1 + w, 38 + (shown ? shown - 1 : 0) * 18, 2, 12);
-    text(digits ? "Digits. alpha for letters." : lower ? "Small letters. 2nd for capitals, alpha for digits."
-                                                      : "Capitals. 2nd for small, alpha for digits.",
+    text(digits ? "123.  alpha: letters" : lower ? "abc.  2nd: ABC, alpha: 123" : "ABC.  2nd: abc, alpha: 123",
          MARGIN, 216, PAL_SOFT);
 }
 

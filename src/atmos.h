@@ -4,29 +4,13 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "atmos_plugin.h"
 
-/* ---- the palette: colors follow the part of the day (sky.c). art.c also uses 20 and 22..30,
- * and the gradient takes 64..191. ---- */
-enum {
-    PAL_SKY = 1,        /* text straight on the sky */
-    PAL_CARD,           /* the panels everything else sits on */
-    PAL_INK,            /* text on a card */
-    PAL_SOFT,           /* secondary text and lines on a card */
-    PAL_SUN,            /* the highlight and the cursor */
-    PAL_ON_SUN,         /* text on the highlight */
-    PAL_BAD,            /* errors, low battery */
-    PAL_GOOD            /* charge */
-};
-
+/* ---- the palette (atmos_plugin.h). art.c also uses 20 and 22..30, and the gradient takes
+ * 64..191. A look past LOOK_DARK is a theme plugin. ---- */
 enum { LOOK_DYNAMIC, LOOK_LIGHT, LOOK_DARK };
-typedef struct { uint8_t look, clock24, stock; } settings_t;      /* stock: TI-OS's own menus */
+typedef struct { uint8_t look, clock24, stock, font; } settings_t;    /* stock: TI-OS's menus */
 extern settings_t cfg;
-
-/* ---- the one grid every screen uses ---- */
-#define MARGIN  16
-#define HEAD_H  32                      /* an app's title line */
-#define ROW_H   24
-#define LINE_W  (320 - 2 * MARGIN)
 
 /* ---- sky ---- */
 typedef struct { int now, rise, set; } sun_t;          /* minutes since midnight */
@@ -52,21 +36,10 @@ void card(int x, int y, int w, int h);          /* a rounded panel */
 bool hit(int group, uint8_t bit);       /* true once per press of that keypad bit */
 int  digit_hit(void);                   /* 0..9, or -1 */
 
-/* ---- apps: each takes the whole screen ---- */
-typedef struct {
-    const char *name;
-    void (*open)(void);
-    void (*draw)(void);                 /* below the title line */
-    bool (*input)(bool click);          /* every frame; true = draw again */
-    bool (*back)(void);                 /* Clear: true = used, stay here */
-    bool typing;                        /* Enter and 2nd are the app's, not a click */
-    int (*hot)(void);                   /* which item is under the pointer, -1 none */
-    void (*item)(int i, bool on);       /* repaint just that item, highlighted or not, and
-                                         * copy it to the screen: the whole window is never
-                                         * redrawn just because the pointer moved */
-} app_t;
-extern const app_t files_app, calc_app, notes_app, settings_app;
+/* ---- apps: each takes the whole screen (app_t, atmos_plugin.h) ---- */
+extern const app_t files_app, notes_app, settings_app;
 
+void ui_font(void);                      /* use the chosen font */
 void menus_setting(void);                /* tell the TI-OS hooks which menus to show */
 void run_program(const char *name, uint8_t type);               /* does not come back */
 

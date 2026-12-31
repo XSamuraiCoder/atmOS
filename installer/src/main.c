@@ -37,7 +37,7 @@ static const uint8_t font_data[] = {
 #include "../../src/font.inc"
 };
 
-settings_t cfg = { LOOK_DYNAMIC, 0, 0 };
+settings_t cfg = { LOOK_DYNAMIC, 0, 0, 0 };
 
 static void say(const char *s, int y, uint8_t color)        /* centred */
 {
@@ -303,8 +303,8 @@ int main(int argc, char **argv)
 
     h = ti_Open("ATM2SET", "r");                    /* kept choices from before */
     if (h) {
-        settings_t old;
-        if (ti_Read(&old, sizeof old, 1, h) == 1 && old.look <= LOOK_DARK && old.clock24 < 2 && old.stock < 2)
+        settings_t old = cfg;
+        if (ti_Read(&old, 1, sizeof old, h) >= 3 && old.look <= LOOK_DARK && old.clock24 < 2 && old.stock < 2)
             cfg = old;
         ti_Close(h);
     }

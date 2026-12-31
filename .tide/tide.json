@@ -5,10 +5,10 @@
   // and "editor" settings used instead of yours while the project is open.
   "calculator": "ce",
   "language": "c",
-  "build": "make",
+  "build": "make all plugins",
   "prerun": [],
   "postrun": [],
-  "send": ["bin/*.8xp", "bin/*.8xv"],
+  "send": ["bin/*.8xp", "bin/*.8xv", "bin/plugins/*.8xv"],
   "libraries": true,
   "runIn": "calculator",
   "scripts": {

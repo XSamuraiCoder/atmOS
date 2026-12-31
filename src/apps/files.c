@@ -1,5 +1,6 @@
 /* Files: the programs, a row for each, as in the TI-OS menus. Click one, or press its number,
  * to run it; a letter jumps to the programs starting with it. */
+#include <stdlib.h>
 #include <fileioc.h>
 #include <graphx.h>
 #include <keypadc.h>
@@ -15,7 +16,7 @@
 #define ROW_W     296
 #define FOOT_Y    206
 
-static struct { char name[9]; uint8_t type, kind; unsigned size; } files[MAX_FILES];
+static struct { char name[9]; uint8_t type, kind; unsigned size; } *files;       /* heap */
 static int count, at;
 
 static void open(void)
@@ -25,6 +26,7 @@ static void open(void)
     char *name;
     int i;
 
+    if (!files) files = malloc(MAX_FILES * sizeof *files);
     count = at = 0;
     while (count < MAX_FILES && (name = ti_DetectAny(&vat, NULL, &type)) != NULL) {
         if (type != OS_TYPE_PRGM && type != OS_TYPE_PROT_PRGM) continue;

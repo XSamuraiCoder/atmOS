@@ -2,12 +2,15 @@
  * included) and TI-OS itself works out the answer, so modes, variables and Ans are the same.
  * Enter runs the line, Enter on an empty line runs the last one, 2nd Enter brings it back, Del
  * erases, Clear empties the line, then the screen, then closes. */
-#include <graphx.h>
 #include <keypadc.h>
 #include <string.h>
 #include <ti/real.h>
 #include <ti/vars.h>
-#include "../atmos.h"
+#include "atmos_plugin.h"
+
+__attribute__((section(".header"), used)) static const char header[PLUGIN_HEAD] = "ATPACalc";
+
+static const api_t *os;
 
 static char *put(char *d, const char *s)
 {
@@ -99,7 +102,7 @@ static void spell(char *out, const uint8_t *tokens, int n)
     int i;
     *d = 0;
     for (i = 0; i < n; i++) d = put(d, token_text(tokens[i]));
-    while (*s && text_width(s) > LINE_W) s++;
+    while (*s && os->text_width(s) > LINE_W) s++;
     for (i = 0; i < 63 && s[i]; i++) out[i] = s[i];
     out[i] = 0;
 }
@@ -297,32 +300,29 @@ static void draw(void)
     int i, bottom = 206, at, first;
 
     if (second || alpha)                        /* inside the card, which is what gets redrawn */
-        text_right(second ? "2nd" : locked ? "alpha lock" : "alpha", 320 - MARGIN, 36, PAL_SUN);
+        os->text_right(second ? "2nd" : locked ? "alpha lock" : "alpha", 320 - MARGIN, 36, PAL_SUN);
     first = count > 4 ? count - 4 : 0;          /* newest at the bottom */
     at = bottom - (count - first) * 34;
     for (i = first; i < count; i++, at += 34) {
         spell(s, history[i].tokens, history[i].length);
-        text(s, MARGIN, at + 4, PAL_SOFT);
-        text_right(history[i].answer, 320 - MARGIN, at + 19,
+        os->text(s, MARGIN, at + 4, PAL_SOFT);
+        os->text_right(history[i].answer, 320 - MARGIN, at + 19,
                    history[i].failed ? PAL_BAD : PAL_INK);
     }
-    gfx_SetColor(PAL_SOFT);
-    gfx_HorizLine(MARGIN, bottom, LINE_W);
+    os->fill(MARGIN, bottom, LINE_W, 1, PAL_SOFT);
     spell(s, line, length);
     if (top_from >= 0) {                /* what is still to be typed */
         char *end = s + strlen(s);
         put(end, length > top_from ? "\x81_" : "_\x81_");
     }
-    text(s, MARGIN, bottom + 9, PAL_INK);
-    gfx_SetColor(PAL_SUN);
-    gfx_FillRectangle(MARGIN + 1 + text_width(s), bottom + 7, 2, 12);
+    os->text(s, MARGIN, bottom + 9, PAL_INK);
+    os->fill(MARGIN + 1 + os->text_width(s), bottom + 7, 2, 12, PAL_SUN);
     if (!count && !length)
-        text("Type and press Enter, as on the home screen.", MARGIN, 40, PAL_SOFT);
+        os->text("Type, then press Enter.", MARGIN, 40, PAL_SOFT);
     if (menu) {
-        card(70, 56, 180, 130);
-        gfx_SetColor(PAL_SUN);
-        gfx_Rectangle(70, 56, 180, 130);
-        for (i = 0; i < 6; i++) text(menu_items[i].label, 84, 68 + i * 19, PAL_INK);
+        os->fill(69, 55, 182, 132, PAL_SUN);            /* its outline */
+        os->card(70, 56, 180, 130);
+        for (i = 0; i < 6; i++) os->text(menu_items[i].label, 84, 68 + i * 19, PAL_INK);
     }
 }
 
@@ -338,21 +338,21 @@ static bool input(bool click)
     int i;
     (void)click;
 
-    if (!menu && (hit(1, kb_Yequ) || (alpha && hit(3, kb_GraphVar)))) {
+    if (!menu && (os->hit(1, kb_Yequ) || (alpha && os->hit(3, kb_GraphVar)))) {
         fraction_key();
         alpha = locked;
         second = false;
         return true;
     }
-    if (!menu && top_from >= 0 && (hit(7, kb_Down) || hit(7, kb_Right))) {
+    if (!menu && top_from >= 0 && (os->hit(7, kb_Down) || os->hit(7, kb_Right))) {
         fraction_key();
         return true;
     }
-    if (hit(2, kb_Math) && !alpha) { menu = !menu; second = false; return true; }
+    if (os->hit(2, kb_Math) && !alpha) { menu = !menu; second = false; return true; }
     if (menu) {
         static const uint8_t where[6][2] = { { 3, 1 }, { 4, 1 }, { 5, 1 }, { 3, 2 }, { 4, 2 }, { 5, 2 } };
         for (i = 0; i < 6; i++)
-            if (hit(where[i][0], (uint8_t)(1u << where[i][1]))) {
+            if (os->hit(where[i][0], (uint8_t)(1u << where[i][1]))) {
                 add(menu_items[i].token);
                 menu = false;
                 return true;
@@ -360,41 +360,41 @@ static bool input(bool click)
         return false;
     }
 
-    if (hit(1, kb_2nd)) { second = !second; alpha = locked = false; used = true; }
-    if (hit(2, kb_Alpha)) {
+    if (os->hit(1, kb_2nd)) { second = !second; alpha = locked = false; used = true; }
+    if (os->hit(2, kb_Alpha)) {
         locked = second;
         alpha = second || !alpha;
         second = false;
         used = true;
     }
-    if (hit(1, kb_Del)) {
+    if (os->hit(1, kb_Del)) {
         if (top_from >= 0 && length == top_from) top_from = -1;
         else if (length) length--;
         used = true;
     }
     if (alpha) {
         for (i = 0; i < (int)(sizeof letters / sizeof *letters); i++)
-            if (hit(letters[i].group, (uint8_t)(1u << letters[i].bit))) {
+            if (os->hit(letters[i].group, (uint8_t)(1u << letters[i].bit))) {
                 add((uint8_t)letters[i].letter);
                 alpha = locked;
                 used = true;
             }
         for (i = 0; i < (int)(sizeof marks / sizeof *marks); i++)
-            if (hit(marks[i].group, (uint8_t)(1u << marks[i].bit))) {
+            if (os->hit(marks[i].group, (uint8_t)(1u << marks[i].bit))) {
                 add(marks[i].token);
                 alpha = locked;
                 used = true;
             }
     } else {
         for (i = 0; i < (int)(sizeof keymap / sizeof *keymap); i++)
-            if (hit(keymap[i].group, (uint8_t)(1u << keymap[i].bit))) {
+            if (os->hit(keymap[i].group, (uint8_t)(1u << keymap[i].bit))) {
                 uint8_t t = second ? keymap[i].shifted : keymap[i].plain;
                 if (t) add(t);
                 second = false;
                 used = true;
             }
     }
-    if (hit(6, kb_Enter)) {
+    if (os->hit(6, kb_Enter)) {
         if (second && count) {                  /* 2nd Enter: the last line again, to edit */
             length = history[count - 1].length;
             for (i = 0; i < length; i++) line[i] = history[count - 1].tokens[i];
@@ -419,4 +419,10 @@ static bool back(void)
     return true;
 }
 
-const app_t calc_app = { "Calc", opened, draw, input, back, true, 0, 0 };
+static const app_t calc = { "Calc", opened, draw, input, back, true, 0, 0 };
+
+__attribute__((section(".entry"))) const app_t *plugin_main(const api_t *api)
+{
+    os = api;
+    return &calc;
+}

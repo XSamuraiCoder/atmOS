@@ -1,6 +1,6 @@
 /* atmOS 2 - a Flash App. The home screen (the sky, and a dock that tucks away), the pointer and
  * the loop. The arrows move the
- * pointer, Enter or 2nd clicks, 1 to 4 open an app, Clear goes back.
+ * pointer, Enter or 2nd clicks, a digit opens an app, Clear goes back.
  *
  * The back buffer holds the screen without the pointer. Moving the pointer copies the patch it
  * was on from there and draws it at its new place, so it costs the same whatever is behind. */
@@ -20,6 +20,7 @@
 #include <ti/vars.h>
 #include "art.h"
 #include "atmos.h"
+#include "plugins.h"
 #include "program_kind.h"
 
 #define SETTINGS_VAR "ATM2SET"
@@ -28,12 +29,14 @@ static const uint8_t font_data[] = {
 #include "font.inc"
 };
 
-settings_t cfg = { LOOK_DYNAMIC, 0, 0 };
+settings_t cfg = { LOOK_DYNAMIC, 0, 0, 0 };
 
-static const app_t *const apps[] = { &files_app, &calc_app, &notes_app, &settings_app };
-#define APP_COUNT 4
+static const app_t *const builtin[] = { &files_app, &notes_app, &settings_app };
+#define BUILTINS 3
 
 static const app_t *app;                /* NULL = home */
+static int current = -1;                /* its place in the dock */
+static int app_count = BUILTINS;        /* and the app plugins */
 static int hover = -1;                  /* what the pointer is over: dock icon or app item */
 int px = 160, py = 120;
 
@@ -43,7 +46,7 @@ void asm_runProgram_run(const char *name, uint8_t var_type, uint8_t program_kind
                         const void *preferences) __attribute__((noreturn));
 void shell_call_on_stack(void (*fn)(void), void *stack_top);    /* stack.s */
 
-#define DOCK_W   168
+#define DOCK_W   (app_count * 36 + 24)
 #define DOCK_X   ((320 - DOCK_W) / 2)
 #define DOCK_H   32
 #define DOCK_UP  204                    /* where the dock stands, */
@@ -51,6 +54,7 @@ void shell_call_on_stack(void (*fn)(void), void *stack_top);    /* stack.s */
 #define ICON_X(i) (DOCK_X + 18 + (i) * 36)
 #define ICON_W   24
 #define BAND_Y   178                    /* everything the dock and its name can cover */
+#define TOP_H    28                     /* the rows above the window */
 #define BACK_W   90                     /* the title, clickable to go back */
 static uint8_t keys[8], was[8];
 static bool running;
@@ -59,10 +63,22 @@ static int dock_y = DOCK_UP;            /* slides between DOCK_DOWN and DOCK_UP 
 static int docked = -1;                 /* dock icon under the pointer */
 
 /* ---------- drawing ---------- */
+static uint8_t rise;                    /* rows from a glyph's top to where capitals start */
+
+void ui_font(void)
+{
+    const fontlib_font_t *f = cfg.font ? font_load(cfg.font - 1) : NULL;
+    if (!f || !fontlib_SetFont(f, 0)) {
+        f = (const fontlib_font_t *)font_data;
+        fontlib_SetFont(f, 0);
+    }
+    rise = f->cap_height;
+}
+
 void text(const char *s, int x, int y, uint8_t color)
 {
     fontlib_SetColors(color, 0);
-    fontlib_SetCursorPosition((unsigned)x, (uint8_t)(y - 2));
+    fontlib_SetCursorPosition((unsigned)x, (uint8_t)(y - rise));
     fontlib_DrawString(s);
 }
 
@@ -198,28 +214,54 @@ static void draw_pointer(void)
     shown_y = py;
 }
 
+static const char *app_name(int i)
+{
+    return i < BUILTINS ? builtin[i]->name : plugin_app_name(i - BUILTINS);
+}
+
 static void draw_dock(void)
 {
     int i;
 
     if (dock_y >= DOCK_DOWN) return;
     rounded(DOCK_X, dock_y, DOCK_W, DOCK_H, PAL_CARD);
-    for (i = 0; i < APP_COUNT; i++) {
+    for (i = 0; i < app_count; i++) {
         if (i == docked) rounded(ICON_X(i) - 3, dock_y + 1, ICON_W + 6, DOCK_H - 2, PAL_SUN);
-        art_icon(apps[i]->name, ICON_X(i), dock_y + 4);
-        if (apps[i] == app) {
+        if (!art_icon(app_name(i), ICON_X(i), dock_y + 4)) {     /* a plugin: its initial */
+            char initial[2] = { app_name(i)[0], 0 };
+            rounded(ICON_X(i), dock_y + 4, ICON_W, ICON_W, PAL_SOFT);
+            text(initial, ICON_X(i) + 12 - text_width(initial) / 2, dock_y + 12, PAL_CARD);
+        }
+        if (i == current) {
             gfx_SetColor(PAL_SUN);
             gfx_FillRectangle(ICON_X(i) + 9, dock_y + 29, 6, 2);
         }
     }
     if (docked >= 0) {
-        int w = text_width(apps[docked]->name) + 18;
+        int w = text_width(app_name(docked)) + 18;
         card(ICON_X(docked) + 12 - w / 2, dock_y - 22, w, 18);
-        text(apps[docked]->name, ICON_X(docked) + 21 - w / 2, dock_y - 17, PAL_INK);
+        text(app_name(docked), ICON_X(docked) + 21 - w / 2, dock_y - 17, PAL_INK);
     }
 }
 
 static void draw_window(void);
+
+/* copies to the screen only the rows of y0 .. y1-1 that differ from what is on it. A row with the
+ * pointer on it differs, so that goes too. */
+static void show(int y0, int y1)
+{
+    uint8_t *screen, *from, *to;
+    int y;
+
+    gfx_SetDrawScreen();
+    screen = &gfx_vbuffer[0][0];
+    gfx_SetDrawBuffer();
+    gfx_Wait();
+    from = &gfx_vbuffer[y0][0];
+    to = screen + y0 * 320;
+    for (y = y0; y < y1; y++, from += 320, to += 320)
+        if (memcmp(to, from, 320)) memcpy(to, from, 320);
+}
 
 /* the dock and whatever is around it, alone */
 static void paint_band(void)
@@ -228,7 +270,7 @@ static void paint_band(void)
     sky_draw(BAND_Y, 240);
     if (app) draw_window();
     draw_dock();
-    gfx_BlitRectangle(gfx_buffer, 0, BAND_Y, 320, 240 - BAND_Y);
+    show(BAND_Y, 240);
 }
 
 /* In an app it comes up when the pointer touches the bottom edge below it, and goes as soon as
@@ -251,26 +293,32 @@ static void draw_window(void)
     app->draw();
 }
 
-/* the whole screen: only when it changes to another one, or the minute does */
+/* the top line: the time and battery, and the app's title or the date */
+static void draw_top(void)
+{
+    sky_draw(0, TOP_H);
+    status();
+    if (!app) {
+        date_line();
+        return;
+    }
+    gfx_SetColor(PAL_SKY);                              /* "<" and the title: go back */
+    gfx_Line(MARGIN, 14, MARGIN + 4, 10);
+    gfx_Line(MARGIN, 14, MARGIN + 4, 18);
+    gfx_Line(MARGIN + 1, 14, MARGIN + 5, 10);
+    gfx_Line(MARGIN + 1, 14, MARGIN + 5, 18);
+    text(app->name, MARGIN + 12, 11, PAL_SKY);
+}
+
+/* the whole screen: only when it changes to another one */
 static void draw(void)
 {
-    sky_draw(0, 240);
-    status();
-    if (app) {
-        gfx_SetColor(PAL_SKY);                          /* "<" and the title: go back */
-        gfx_Line(MARGIN, 14, MARGIN + 4, 10);
-        gfx_Line(MARGIN, 14, MARGIN + 4, 18);
-        gfx_Line(MARGIN + 1, 14, MARGIN + 5, 10);
-        gfx_Line(MARGIN + 1, 14, MARGIN + 5, 18);
-        text(app->name, MARGIN + 12, 11, PAL_SKY);
-        draw_window();
-        draw_dock();
-    } else {
-        date_line();
-        draw_dock();
-    }
+    draw_top();
+    sky_draw(TOP_H, 240);
+    if (app) draw_window();
+    draw_dock();
+    show(0, 240);
     shown_x = -1;
-    gfx_BlitBuffer();
 }
 
 /* ---------- keys ---------- */
@@ -328,10 +376,12 @@ static void save_settings(void)
 
 static void load_settings(void)
 {
-    settings_t s;
+    settings_t s = cfg;
     uint8_t h = ti_Open(SETTINGS_VAR, "r");
     if (!h) return;
-    if (ti_Read(&s, sizeof s, 1, h) == 1 && s.look <= LOOK_DARK && s.clock24 < 2 && s.stock < 2) cfg = s;
+    /* one saved before there were fonts is a byte shorter */
+    if (ti_Read(&s, 1, sizeof s, h) >= 3 && s.look <= LOOK_DARK + theme_count() &&
+        s.clock24 < 2 && s.stock < 2 && s.font <= font_count()) cfg = s;
     ti_Close(h);
 }
 
@@ -363,27 +413,29 @@ void run_program(const char *name, uint8_t type)
 }
 
 /* ---------- the loop ---------- */
+static void go_home(void)
+{
+    app = NULL;
+    current = hover = docked = -1;
+    dock_y = DOCK_UP;
+}
+
 static void open_app(int i)
 {
-    app = apps[i];
+    app = i < BUILTINS ? builtin[i] : plugin_app_load(i - BUILTINS);
+    if (!app) { go_home(); return; }        /* no room for it */
+    current = i;
     hover = docked = -1;
     /* opened from the dock, the pointer is still on it: it stays until the pointer leaves */
     dock_y = px >= DOCK_X && px < DOCK_X + DOCK_W && py >= DOCK_UP ? DOCK_UP : DOCK_DOWN;
     if (app->open) app->open();
 }
 
-static void go_home(void)
-{
-    app = NULL;
-    hover = docked = -1;
-    dock_y = DOCK_UP;
-}
-
 static int dock_under_pointer(void)
 {
     int i;
     if (dock_y == DOCK_UP)
-        for (i = 0; i < APP_COUNT; i++)
+        for (i = 0; i < app_count; i++)
             if (over(ICON_X(i) - 6, DOCK_UP, 36, 240 - DOCK_UP)) return i;
     return -1;
 }
@@ -405,7 +457,7 @@ static int step(void)
     move_pointer();
     if (app) {
         bool covered = dock_y < DOCK_DOWN && py >= dock_y;
-        /* (Enter in Calc or Notes is typing, so there it clicks only the dock and "back") */
+        /* (Enter in an app that types, as Notes does, is typing, so there it clicks only the dock and "back") */
         if (hit(6, kb_Clear)) {
             if (app->back && app->back()) return WINDOW;
             go_home();
@@ -413,17 +465,20 @@ static int step(void)
         } else if (click && over(0, 0, BACK_W, 28)) {
             go_home();
             redraw = SCREEN;
-        } else if (click && docked >= 0 && !(apps[docked] == app && app->typing)) {
+        } else if (click && docked >= 0 && !(docked == current && app->typing)) {
             open_app(docked);
             redraw = SCREEN;
-        } else if (app->input(click && !app->typing && !covered)) {
-            redraw = WINDOW;
+        } else {
+            settings_t before = cfg;
+            if (app->input(click && !app->typing && !covered)) redraw = WINDOW;
+            /* a setting shows outside the window too */
+            if (memcmp(&before, &cfg, sizeof cfg)) redraw = SCREEN;
         }
     } else {
         if (hit(6, kb_Clear)) { running = false; return SAME; }
         if (click && docked >= 0) { open_app(docked); redraw = SCREEN; }
         n = digit_hit();
-        if (n >= 1 && n <= APP_COUNT) { open_app(n - 1); redraw = SCREEN; }
+        if (n >= 1 && n <= app_count) { open_app(n - 1); redraw = SCREEN; }
     }
 
     n = dock_under_pointer();
@@ -450,11 +505,13 @@ static void shell(void)
 
     gfx_Begin();
     gfx_SetDrawBuffer();
-    fontlib_SetFont((const fontlib_font_t *)font_data, 0);
     fontlib_SetWindowFullScreen();
     fontlib_SetTransparency(true);
     fontlib_SetNewlineOptions(0);
+    plugins_scan();
+    app_count = BUILTINS + plugin_app_count();
     load_settings();
+    ui_font();
     menus_setting();
     sky_colors();
     sky_setup();
@@ -466,6 +523,7 @@ static void shell(void)
 
     while (running) {
         int redraw;
+        bool tick = false;
 
         scan();
         redraw = step();
@@ -473,11 +531,12 @@ static void shell(void)
             int now = sun_today().now, c = boot_BatteryCharging();
             frames = 0;
             if (now != minute || c != charging) {
+                if (minute < 0) redraw = SCREEN;       /* the first paint */
                 battery = boot_GetBatteryStatus();
                 minute = now;
                 charging = c;
                 sky_colors();                   /* the hour may have turned */
-                redraw = SCREEN;
+                tick = true;
             }
         }
         if (!running) break;
@@ -488,7 +547,13 @@ static void shell(void)
             erase_pointer();
             draw_window();
             draw_dock();
-            gfx_BlitRectangle(gfx_buffer, 0, 28, 320, 212);
+            show(TOP_H, 240);
+            shown_x = -1;
+        }
+        if (tick && redraw != SCREEN) {
+            erase_pointer();
+            draw_top();
+            show(0, TOP_H);
             shown_x = -1;
         }
         if (px != shown_x || py != shown_y) {

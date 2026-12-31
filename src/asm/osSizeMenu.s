@@ -19,6 +19,7 @@
 	.set	OSSIZEMENU_DEBUG, 0		; make DEBUG_SIZEMENU=1 defines it as 1; or set 1 here by hand
 	.endif
 	.global	_asm_osSizeMenu_install
+	.extern	_asm_plugin_hooks
 	.extern	_asm_osTheme_clock
 	.extern	_asm_osTheme_row
 	.extern	_asm_osMenu_row
@@ -35,6 +36,7 @@ _asm_osSizeMenu_install:
 	.section	.text
 osSizeMenu_hook:
 	db	$83
+	call	_asm_plugin_hooks
 	push	af
 	cp	a, $1A
 	jr	z, osSizeMenu_update

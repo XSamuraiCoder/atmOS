@@ -23,3 +23,5 @@
 .equ	_os_apps_prev, 0xE30800 + 83		; 1: looking upwards
 .equ	_os_menu_tab, 0xE30800 + 84
 .equ	_os_menu_name, 0xE30800 + 96
+.equ	_plugin_hooks, 0xE30800 + 112	; 4 x 9 bytes: hook plugins' variable names
+.equ	_plugin_op1, 0xE30800 + 148		; 11 bytes: OP1, kept while hooks run
