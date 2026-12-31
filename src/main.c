@@ -146,10 +146,10 @@ static void status(void)
 
     put_time(t, sun_today().now);
     /* the battery as atmOS 1 drew it: four segments, in the theme's color while charging */
-    x = 320 - MARGIN - 20;
+    x = 320 - MARGIN - 21;
     gfx_SetColor(PAL_SKY);
-    gfx_Rectangle(x, 10, 18, 9);
-    gfx_FillRectangle(x + 18, 12, 2, 5);
+    gfx_Rectangle(x, 10, 19, 9);        /* a clear pixel all round the bars */
+    gfx_FillRectangle(x + 19, 12, 2, 5);
     gfx_SetColor(charging ? PAL_SUN : level <= 1 ? PAL_BAD : PAL_GOOD);
     for (i = 0; i < level && i < 4; i++) gfx_FillRectangle(x + 2 + i * 4, 12, 3, 5);
     if (charging) {                             /* a bolt beside it, in the same color */
@@ -159,7 +159,7 @@ static void status(void)
         x -= 11;
         for (i = 0; i < 11; i++) gfx_HorizLine(x + bolt[i][0], 9 + i, bolt[i][1]);
     }
-    text_right(t, x - 7, 11, PAL_SKY);
+    text_right(t, x - 7, 10, PAL_SKY);
 }
 
 static void date_line(void)
@@ -185,7 +185,7 @@ static void date_line(void)
     if (day >= 10) *d++ = (char)('0' + day / 10);
     *d++ = (char)('0' + day % 10);
     *d = 0;
-    text(s, MARGIN, 11, PAL_SKY);
+    text(s, MARGIN, 10, PAL_SKY);
 }
 
 /* ---------- the pointer ---------- */
@@ -307,7 +307,7 @@ static void draw_top(void)
     gfx_Line(MARGIN, 14, MARGIN + 4, 18);
     gfx_Line(MARGIN + 1, 14, MARGIN + 5, 10);
     gfx_Line(MARGIN + 1, 14, MARGIN + 5, 18);
-    text(app->name, MARGIN + 12, 11, PAL_SKY);
+    text(app->name, MARGIN + 12, 10, PAL_SKY);
 }
 
 /* the whole screen: only when it changes to another one */
