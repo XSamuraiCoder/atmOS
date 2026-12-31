@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write           # for the nightly release
+      contents: write           # for the latestatm2 release
 
     steps:
       - name: Check out
@@ -53,14 +53,14 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-      - name: Update nightly release
+      - name: Update the latestatm2 release
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/atmos2' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete nightly --cleanup-tag --yes || true
-          gh release create nightly bin/atmOS2.zip \
+          gh release delete latestatm2 --cleanup-tag --yes || true
+          gh release create latestatm2 bin/atmOS2.zip \
             --latest \
             --target "$GITHUB_SHA" \
-            --title "atmOS (latest build)" \
+            --title "atmOS 2 (latest build)" \
             --notes "Automatic build of ${GITHUB_SHA}. Unzip and read readme.txt."
