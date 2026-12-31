@@ -69,7 +69,7 @@ A plugin begins `ATP`, a kind letter, and a 9 byte name; up to four of each kind
 | `H` hook | position-independent code, run whenever TI-OS polls for a key | |
 
 Fonts are ordinary `fontlibc` font packs (`FONTPACK` AppVars), picked in Settings under Font. Make
-one from a TTF or OTF with [cefont](https://github.com/coolprojects123/cefont):
+one from a TTF or OTF with [cefont](https://github.com/XSamuraiCoder/cefont):
 `cefont build MyFont.ttf --name MYFONT -s 12`. From each pack atmOS uses the tallest font of 18
 rows or fewer. `make -C plugins fonts` remakes the four that come with it. Calc's theta and fraction bar are only in
 the built-in font.
