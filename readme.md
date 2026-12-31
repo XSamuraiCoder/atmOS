@@ -3,7 +3,20 @@
 A Flash App shell for the TI-84 Plus CE, a remake of atmOS: a gradient sky that follows the time
 of day, a pointer, a dock, and three apps.
 
+![Opening Files, Calc and Notes from the dock](screenshots/tour.png)
+
+| Themes | Fonts | TI-OS menus |
+| --- | --- | --- |
+| ![Switching themes](screenshots/themes.png) | ![Switching fonts](screenshots/fontpick.png) | ![The Apps menu](screenshots/tios-apps.png) |
+
+| Sunset | Ocean | Forest |
+| --- | --- | --- |
+| ![Sunset theme](screenshots/theme-sunset.png) | ![Ocean theme](screenshots/theme-ocean.png) | ![Forest theme](screenshots/theme-forest.png) |
+
 ## Install
+
+Download `atmOS2.zip` from the releases and follow its `readme.txt`. To build it yourself
+(`make release` writes `bin/atmOS2.zip`; CI does the same on every push):
 
 1. `make` (CEdev's `cedev-config` on PATH), then `make clibs`.
 2. Send `bin/clibs.8xg`, `bin/atmOS.0.8xv` (all `atmOS.*.8xv`) and `bin/ATMOS.8xp`.

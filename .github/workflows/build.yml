@@ -1,0 +1,66 @@
+name: Build atmOS
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CEDEV_VERSION: v15.0
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write           # for the nightly release
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Cache the toolchain
+        id: cedev-cache
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/CEdev
+          key: cedev-${{ env.CEDEV_VERSION }}-linux
+
+      - name: Install the toolchain
+        if: steps.cedev-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL \
+            "https://github.com/CE-Programming/toolchain/releases/download/${CEDEV_VERSION}/CEdev-Linux.tar.gz" |
+            tar -xz -C "$HOME"
+          test -x "$HOME/CEdev/bin/cedev-config"
+
+      - name: Build and pack
+        run: |
+          export PATH="$HOME/CEdev/bin:$PATH"
+          make release
+          unzip -q bin/atmOS2.zip -d dist
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atmOS2
+          path: dist/
+          if-no-files-found: error
+
+      - name: Update nightly release
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes || true
+          gh release create nightly bin/atmOS2.zip \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "atmOS (latest build)" \
+            --notes "Automatic build of ${GITHUB_SHA}. Unzip and read readme.txt."

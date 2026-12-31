@@ -38,7 +38,9 @@ KEYS
 
 KNOWN ISSUES
 
-- A problem with the installer has been reported and is not yet reproduced.
+- When updating, the installer may say "Almost there": the old copy has been
+  removed, so just run ATMOS again.
+- atmOS has been reported listed twice in TI-OS menus. Not yet reproduced.
 - Calc's theta and fraction bar only show in the built-in font.
 - Reinstalling over atmOS resets a chosen theme to the default.
 - Tested in an emulator on OS 5.3 only.
