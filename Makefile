@@ -19,7 +19,7 @@ include $(shell cedev-config --makefile)
 CLIBS_URL = https://github.com/CE-Programming/libraries/releases/latest/download/clibs.8xg
 CLIBS = $(BINDIR)/clibs.8xg
 
-.PHONY: all appvars installer clibs plugins
+.PHONY: all appvars installer clibs plugins release
 all: appvars installer
 
 appvars: target
@@ -33,6 +33,10 @@ clibs: $(CLIBS)
 # the example plugins, in bin/plugins/
 plugins:
 	$(Q)$(MAKE) -C plugins
+
+# everything to hand out, in bin/atmOS2.zip
+release: all clibs plugins
+	$(Q)python3 tools/make_release.py
 
 $(CLIBS):
 	curl -fL --create-dirs -o $@ $(CLIBS_URL)

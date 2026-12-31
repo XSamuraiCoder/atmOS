@@ -54,7 +54,9 @@ static void paint(int i, bool on)
         text_right(choice(i, *value(i)), 284, t, ink);
         text(">", 292, t, ink);
     } else {
+        if (page == FONT) ui_font(i);                   /* each name in its own face */
         text(choice(page, i), 36, t, ink);
+        if (page == FONT) ui_font(cfg.font);
         if (i == *value(page)) {                        /* the one in use */
             gfx_SetColor(ink);
             gfx_FillCircle(24, y + h / 2, 3);
@@ -98,7 +100,7 @@ static bool input(bool click)
     }
     *value(page) = (uint8_t)i;
     if (page == COLORS) sky_colors();               /* seen at once */
-    if (page == FONT) ui_font();
+    if (page == FONT) ui_font(cfg.font);
     if (page == MENUS) menus_setting();
     return true;
 }

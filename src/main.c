@@ -65,9 +65,9 @@ static int docked = -1;                 /* dock icon under the pointer */
 /* ---------- drawing ---------- */
 static uint8_t rise;                    /* rows from a glyph's top to where capitals start */
 
-void ui_font(void)
+void ui_font(int which)
 {
-    const fontlib_font_t *f = cfg.font ? font_load(cfg.font - 1) : NULL;
+    const fontlib_font_t *f = which ? font_load(which - 1) : NULL;
     if (!f || !fontlib_SetFont(f, 0)) {
         f = (const fontlib_font_t *)font_data;
         fontlib_SetFont(f, 0);
@@ -511,7 +511,7 @@ static void shell(void)
     plugins_scan();
     app_count = BUILTINS + plugin_app_count();
     load_settings();
-    ui_font();
+    ui_font(cfg.font);
     menus_setting();
     sky_colors();
     sky_setup();
