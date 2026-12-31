@@ -18,6 +18,7 @@ sun_t sun_today(void);
 void sky_colors(void);
 void sky_setup(void);                   /* once: the dithered rows */
 void sky_draw(int y0, int y1);          /* rows y0 .. y1-1 of the gradient */
+void sky_sides(int y, int w);             /* only the w pixels at each side of a row */
 
 /* ---- drawing ---- */
 void text(const char *s, int x, int y, uint8_t color);          /* y = top of the capitals */

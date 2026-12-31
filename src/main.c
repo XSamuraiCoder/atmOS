@@ -55,7 +55,7 @@ void shell_call_on_stack(void (*fn)(void), void *stack_top);    /* stack.s */
 #define ICON_W   24
 #define BAND_Y   178                    /* everything the dock and its name can cover */
 #define TOP_H    28                     /* the rows above the window */
-#define BACK_W   90                     /* the title, clickable to go back */
+#define CLOSE_X  290                    /* a window's close button, in its title bar */
 static uint8_t keys[8], was[8];
 static bool running;
 static int battery;                     /* reading it is slow, so it is read now and then */
@@ -137,8 +137,8 @@ char *put_time(char *d, int minutes)
     return d;
 }
 
-/* time and battery, at the right of the top line of every screen */
-static void status(void)
+/* time and battery, ending at "right": atop the home screen, and in a window's title bar */
+static void status(int right, int y, uint8_t ink)
 {
     char t[8];
     int level = battery, x, i;
@@ -146,20 +146,20 @@ static void status(void)
 
     put_time(t, sun_today().now);
     /* the battery as atmOS 1 drew it: four segments, in the theme's color while charging */
-    x = 320 - MARGIN - 21;
-    gfx_SetColor(PAL_SKY);
-    gfx_Rectangle(x, 10, 19, 9);        /* a clear pixel all round the bars */
-    gfx_FillRectangle(x + 19, 12, 2, 5);
+    x = right - 21;
+    gfx_SetColor(ink);
+    gfx_Rectangle(x, y, 19, 9);        /* a clear pixel all round the bars */
+    gfx_FillRectangle(x + 19, y + 2, 2, 5);
     gfx_SetColor(charging ? PAL_SUN : level <= 1 ? PAL_BAD : PAL_GOOD);
-    for (i = 0; i < level && i < 4; i++) gfx_FillRectangle(x + 2 + i * 4, 12, 3, 5);
+    for (i = 0; i < level && i < 4; i++) gfx_FillRectangle(x + 2 + i * 4, y + 2, 3, 5);
     if (charging) {                             /* a bolt beside it, in the same color */
         static const uint8_t bolt[11][2] = { { 4, 3 }, { 3, 3 }, { 2, 3 }, { 1, 3 }, { 0, 7 },
             { 0, 7 }, { 3, 3 }, { 2, 3 }, { 1, 3 }, { 1, 2 }, { 0, 2 } };
         gfx_SetColor(PAL_SUN);
         x -= 11;
-        for (i = 0; i < 11; i++) gfx_HorizLine(x + bolt[i][0], 9 + i, bolt[i][1]);
+        for (i = 0; i < 11; i++) gfx_HorizLine(x + bolt[i][0], y - 1 + i, bolt[i][1]);
     }
-    text_right(t, x - 7, 10, PAL_SKY);
+    text_right(t, x - 7, y, ink);
 }
 
 static void date_line(void)
@@ -206,7 +206,7 @@ static void erase_pointer(void)
 
 static void draw_pointer(void)
 {
-    bool hand = hover >= 0 || docked >= 0 || (app && over(0, 0, BACK_W, 28));
+    bool hand = hover >= 0 || docked >= 0 || (app && over(CLOSE_X - 2, 4, 22, 24));
     gfx_SetDrawScreen();
     art_cursor(hand ? CURSOR_HAND : CURSOR_ARROW, px, py);
     gfx_SetDrawBuffer();
@@ -246,6 +246,17 @@ static void draw_dock(void)
 
 static void draw_window(void);
 
+/* the sky in rows y0 .. y1-1, but for what a window covers: less to draw, so screens come sooner */
+static void backdrop(int y0, int y1)
+{
+    int y;
+
+    if (!app) { sky_draw(y0, y1); return; }
+    if (y0 < 34) sky_draw(y0, 34);                      /* the window's rounded ends */
+    for (y = y0 < 34 ? 34 : y0; y < y1 && y < 228; y++) sky_sides(y, 6);
+    if (y1 > 228) sky_draw(y0 > 228 ? y0 : 228, y1);
+}
+
 /* copies to the screen only the rows of y0 .. y1-1 that differ from what is on it. A row with the
  * pointer on it differs, so that goes too. */
 static void show(int y0, int y1)
@@ -267,7 +278,7 @@ static void show(int y0, int y1)
 static void paint_band(void)
 {
     erase_pointer();
-    sky_draw(BAND_Y, 240);
+    backdrop(BAND_Y, 240);
     if (app) draw_window();
     draw_dock();
     show(BAND_Y, 240);
@@ -287,34 +298,42 @@ static void slide_dock(void)
     paint_band();
 }
 
+/* a window: a title bar with the clock, battery and close button, over a body the app draws in */
 static void draw_window(void)
 {
     card(6, 28, 308, 206);
+    gfx_SetColor(PAL_CARD);
+    gfx_FillRectangle(6, 28, 308, 6);                   /* square where it meets the title bar */
     app->draw();
 }
 
-/* the top line: the time and battery, and the app's title or the date */
+/* the rows above the body: the date, or the window's title bar */
 static void draw_top(void)
 {
     sky_draw(0, TOP_H);
-    status();
     if (!app) {
+        status(320 - MARGIN, 10, PAL_SKY);
         date_line();
         return;
     }
-    gfx_SetColor(PAL_SKY);                              /* "<" and the title: go back */
-    gfx_Line(MARGIN, 14, MARGIN + 4, 10);
-    gfx_Line(MARGIN, 14, MARGIN + 4, 18);
-    gfx_Line(MARGIN + 1, 14, MARGIN + 5, 10);
-    gfx_Line(MARGIN + 1, 14, MARGIN + 5, 18);
-    text(app->name, MARGIN + 12, 10, PAL_SKY);
+    card(6, 4, 308, 24);
+    gfx_SetColor(PAL_CARD);
+    gfx_FillRectangle(6, 18, 308, 10);
+    gfx_SetColor(PAL_SOFT);
+    gfx_FillRectangle(6, 27, 308, 1);
+    text(app->name, MARGIN, 11, PAL_INK);
+    status(CLOSE_X - 8, 11, PAL_INK);
+    rounded(CLOSE_X, 7, 17, 17, PAL_BAD);
+    gfx_SetColor(PAL_CARD);
+    gfx_Line(CLOSE_X + 5, 12, CLOSE_X + 11, 18);
+    gfx_Line(CLOSE_X + 5, 18, CLOSE_X + 11, 12);
 }
 
 /* the whole screen: only when it changes to another one */
 static void draw(void)
 {
     draw_top();
-    sky_draw(TOP_H, 240);
+    backdrop(TOP_H, 240);
     if (app) draw_window();
     draw_dock();
     show(0, 240);
@@ -355,8 +374,8 @@ static void move_pointer(void)
     if (keys[7] & kb_Down) dy++;
     if (!dx && !dy) { held = 0; return; }
     if (held < 60) held++;
-    step = 1 + held / 6;                        /* precise on a tap, quick when held */
-    if (step > 5) step = 5;
+    step = 1 + held / 3;                        /* precise on a tap, quick when held */
+    if (step > 7) step = 7;
     px += dx * step;
     py += dy * step;
     if (px < 0) px = 0;
@@ -465,7 +484,7 @@ static int step(void)
             }
             go_home();
             redraw = SCREEN;
-        } else if (click && over(0, 0, BACK_W, 28)) {
+        } else if (click && over(CLOSE_X - 2, 4, 22, 24)) {
             go_home();
             redraw = SCREEN;
         } else if (click && docked >= 0 && !(docked == current && app->typing)) {

@@ -160,7 +160,9 @@ static void draw(void)
     int i, hot = under();
 
     if (!count) {
-        text("No programs yet. Send one to the calculator.", ROW_X + 12, 48, PAL_INK);
+        static const char *const none[2] = { "No programs yet.", "Send one to the calculator." };
+        for (i = 0; i < 2; i++)                         /* in the middle of the window */
+            text(none[i], 160 - text_width(none[i]) / 2, 118 + i * 18, i ? PAL_SOFT : PAL_INK);
         return;
     }
     for (i = 0; i < PER_PAGE; i++) paint(i, i == hot);

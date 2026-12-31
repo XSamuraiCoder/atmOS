@@ -176,6 +176,86 @@ _delete_var:
 	ret	c
 	jp	ti.DelVarArc
 
+	; ---- leaving into the new app ----
+	; void open_app(void *app) - does not return. The app is started directly, as Cesium and
+	; atmOS's own launcher do (TI-OS will not open an unsigned app asked for by name). The
+	; installer's program has to be out of RAM first, so this runs from a copy in the LCD
+	; cursor's memory.
+	.equ	STUB, 0xE30800 + 512
+
+	.global _open_app
+	.type _open_app, @function
+_open_app:
+	pop	de
+	pop	bc			; the app's header
+	push	bc
+	ld	hl,.L.stub
+	ld	de,STUB
+	ld	bc,.L.stub_end - .L.stub
+	ldir
+	pop	bc
+	jp	STUB
+
+.L.stub:				; position independent: absolute addresses only
+	di
+	ld	sp,(0xD007FA)		; ti.onSP
+	push	bc
+	ld	de,(0xD0118C)		; ti.asm_prgm_size
+	ld	hl,0xD1A881		; ti.userMem
+	call	0x020590		; ti.DelMem: the installer itself
+	or	a,a
+	sbc	hl,hl
+	ld	(0xD0118C),hl
+	ld	(0xD0058D),a		; ti.kbdGetKy
+	ld	(0xD00824),a		; ti.menuCurrent
+	ld	iy,0xD00080		; ti.flags
+	res	4,(iy + 0x09)		; ti.onInterrupt
+	set	0,(iy + 0x03)		; ti.graphDraw
+	call	0x021DC4		; ti.ReloadAppEntryVecs
+	call	0x021148		; ti.AppSetup
+	set	4,(iy + 0x28)		; ti.appRunning
+	set	6,(iy + 0x28)
+	res	0,(iy + 0x2C)
+	set	0,(iy + 0x28)		; ti.appAllowContext
+	ld	hl,0xD1787C		; the app's data: zeros, then what it starts with
+	ld	bc,0xFFF
+	call	0x0210DC		; ti.MemClear
+	pop	hl
+	ld	sp,(0xD007FA)
+	push	hl
+	call	0x02103C		; ti.ResetStacks
+	pop	hl
+	ld	de,0x100
+	add	hl,de
+	push	hl			; the code's base
+	ex	de,hl
+	ld	hl,0x18
+	add	hl,de
+	ld	hl,(hl)			; length of the initialised data
+	add	hl,de
+	or	a,a
+	sbc	hl,de
+	jr	z,.L.no_data
+	push	hl
+	pop	bc
+	ld	hl,0x15
+	add	hl,de
+	ld	hl,(hl)
+	add	hl,de
+	ld	de,0xD1787C
+	ldir
+.L.no_data:
+	pop	de
+	ld	hl,0x1B
+	add	hl,de
+	ld	hl,(hl)
+	add	hl,de
+	ld	de,0x020160		; ti.JForceCmdNoChar, should the app return
+	push	de
+	ei
+	jp	(hl)
+.L.stub_end:
+
 	; ---- replacing an installed app (after TIpy-asm's installlib.asm, which follows Cesium) ----
 	; Apps are found by walking FindAppUp, as the APPS menu does. A deleted app stays in flash
 	; until the archive is garbage collected, and os_FindAppStart still finds it; FindAppUp

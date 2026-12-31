@@ -131,6 +131,14 @@ void sky_setup(void)
     }
 }
 
+/* one row of sky, only its "w" pixels at either edge */
+void sky_sides(int y, int w)
+{
+    gfx_Wait();
+    memcpy(&gfx_vbuffer[y][0], tile[y], (size_t)w);
+    memcpy(&gfx_vbuffer[y][320 - w], &tile[y][(320 - w) & 7], (size_t)w);   /* in step with the tile */
+}
+
 void sky_draw(int y0, int y1)
 {
     uint8_t *line;

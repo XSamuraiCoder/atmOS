@@ -31,6 +31,7 @@ enum { SUCCESS, ALREADY_INSTALLED, MISSING_VAR, PORT_SETUP_FAILED, NO_SPACE, REP
        RUN_AGAIN };      /* the old copy is gone; its space is freed on exit: run once more */
 
 static struct { uint8_t *data; unsigned size, offset; } part[MAX_APPVARS];
+static void *installed_at;              /* where install() wrote the app */
 
 /* ---------- screens: GraphX is on only while one is up, never while files or flash are used ---------- */
 static const uint8_t font_data[] = {
@@ -160,7 +161,7 @@ static void show_installing(void)
     begin_screen();
     card_screen("Installing", "This can take a while.", "Do not reset the calculator.");
     gfx_SwapDraw();
-    delay(900);
+    delay(400);
     end_screen();
 }
 
@@ -282,6 +283,7 @@ static int install(bool replacing)
         flash_erase(page - 1);
     }
     fix_relocations(app_start);
+    installed_at = app_start;
     return SUCCESS;
 }
 
@@ -330,8 +332,8 @@ int main(int argc, char **argv)
     error = install(replacing);
     if (error == SUCCESS) {
         if (!replacing) save_settings();
-        if (ask(replacing ? "Updated" : "Installed", "Press apps and choose atmOS.",
-                "Remove the installer files?", "Remove them", "Keep them") == 0) {
+        if (ask(replacing ? "Updated" : "Installed", "Remove the installer files?",
+                "atmOS opens next.", "Remove them", "Keep them") == 0) {
             for (i = 0; i < MAX_APPVARS; i++) {
                 char name[10];
                 appvar_name(name, i);
@@ -339,6 +341,8 @@ int main(int argc, char **argv)
             }
             delete_var(argv[0], OS_TYPE_PRGM);
         }
+        while (os_GetCSC()) {}          /* the key that answered is not for atmOS */
+        open_app(installed_at);
     } else if (error == RUN_AGAIN) {
         ask("Almost there", "The old copy is removed.", "Run this installer again.", "OK", NULL);
     } else if (error == REPLACE_FAILED) {

@@ -9,7 +9,7 @@ INSTALL
      clibs.8xg, atmOS.0.8xv, ATMOS.8xp
 2. Run ATMOS (from a jailbreak such as arTIfiCE, or Asm(prgmATMOS) on an older
    OS). If atmOS is already installed, it offers to replace or delete it.
-3. Press apps and choose atmOS.
+3. atmOS opens when it is done. Later, press apps and choose atmOS.
 
 
 PLUGINS

@@ -21,7 +21,7 @@ Download `atmOS2.zip` from the releases and follow its `readme.txt`. To build it
 1. `make` (CEdev's `cedev-config` on PATH), then `make clibs`.
 2. Send `bin/clibs.8xg`, `bin/atmOS.0.8xv` (all `atmOS.*.8xv`) and `bin/ATMOS.8xp`.
 3. Run `ATMOS` (from a jailbreak such as arTIfiCE, or `Asm(prgmATMOS)` on an older OS).
-4. Press `apps` and choose atmOS.
+4. atmOS opens when it is done. Later, press `apps` and choose atmOS.
 
 Running the installer over an installed copy offers to replace it or delete it.
 
@@ -35,7 +35,7 @@ Running the installer over an installed copy offers to replace it or delete it.
 | clear | back; on the home screen, leave |
 
 The dock stays on the home screen. Inside an app it goes when the pointer leaves it; touch the
-bottom edge to bring it back.
+bottom edge to bring it back. An app is a window; its red button closes it.
 
 - **Files** runs your programs (BASIC, assembly, C, ICE; a letter jumps to names starting with
   it). A program started here comes back to atmOS; one started from TI-OS stays in TI-OS.
