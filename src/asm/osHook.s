@@ -2,8 +2,8 @@
 ;
 ; atmOS - osHook.s
 ; The GetCSC hook: runs the hook plugins, keeps the clock in the status bar, and while the PRGM
-; or Apps menu is up, runs the MENUS plugin if there is one. It copies the plugin into free RAM
-; each time, at the address it was linked to run at (plugins/menus/menu.ld).
+; or Apps menu is up, runs the MENUS plugin if there is one. It copies the plugin to saveSScreen
+; each time, the address it was linked to run at (plugins/menus/menu.ld).
 ;
 ;--------------------------------------
 	.assume	adl=1
@@ -95,7 +95,7 @@ osSizeMenu_runPlugin:
 	ld	de, _plugin_op1
 	ld	bc, 11
 	ldir
-	ld	hl, _menu_plugin
+	ld	hl, osSizeMenu_name		; by name: nothing to remember between calls
 	ld	c, 'M'
 	call	_asm_plugin_find		; hl -> its code, bc = bytes
 	push	af
@@ -109,25 +109,9 @@ osSizeMenu_runPlugin:
 	pop	hl
 	pop	af
 	ret	c				; not installed
-	; only if that RAM is free: above the OS's number stack and below its symbol table
-	push	hl
-	ld	hl, _menu_run
-	ld	de, (ti.FPS)
-	or	a, a
-	sbc	hl, de
-	jr	c, osSizeMenu_noRoom
-	ld	hl, _menu_run
-	add	hl, bc
-	ex	de, hl				; de = its end
-	ld	hl, (ti.OPS)
-	or	a, a
-	sbc	hl, de
-	jr	c, osSizeMenu_noRoom
-	pop	hl
 	ld	de, _menu_run
 	ldir
 	ld	iy, ti.flags
 	jp	_menu_run
-osSizeMenu_noRoom:
-	pop	hl
-	ret
+osSizeMenu_name:
+	db	"MENUS", 0, 0, 0, 0

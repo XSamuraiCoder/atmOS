@@ -25,5 +25,4 @@
 .equ	_os_menu_name, 0xE30800 + 96
 .equ	_plugin_hooks, 0xE30800 + 112	; 4 x 9 bytes: hook plugins' variable names
 .equ	_plugin_op1, 0xE30800 + 148		; 11 bytes: OP1, kept while hooks run
-.equ	_menu_plugin, 0xE30800 + 160	; 9 bytes: the menu plugin's variable name
-.equ	_menu_run, 0xD30100		; free RAM: where the menu plugin is linked to run
+.equ	_menu_run, 0xD0EA1F		; saveSScreen: where the menu plugin is linked to run

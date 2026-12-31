@@ -66,7 +66,7 @@ A plugin begins `ATP`, a kind letter, and a 9 byte name; up to four of each kind
 | --- | --- | --- |
 | `T` theme | 10 RGB colors; picked in Settings under Colors | `plugins/themes/sunset.s` |
 | `A` app | code loaded at `0xD30100`, in free RAM; gets a table of drawing calls (`src/atmos_plugin.h`) | `plugins/apps/calc.c` |
-| `M` menus | code linked to run at `0xD30100` while the PRGM or Apps menu is up; only the first is used | `plugins/menus/` |
+| `M` menus | code linked to run at `0xD0EA1F` (saveSScreen) while the PRGM or Apps menu is up; the AppVar must be named `MENUS` | `plugins/menus/` |
 | `H` hook | position-independent code, run whenever TI-OS polls for a key | |
 
 Fonts are ordinary `fontlibc` font packs (`FONTPACK` AppVars), picked in Settings under Font. Make
