@@ -5,6 +5,7 @@
 
 	.global	_asm_osTheme_icon
 	.global	_asm_osTheme_char
+	.global	osTheme_font
 
 	.section	.text
 

@@ -414,6 +414,19 @@ static void end_graphics(void)
     gfx_End();
 }
 
+/* src/flash_apps.s */
+void *flash_apps_find_app(const char *name);
+void flash_apps_launch(void *header);
+
+void run_app(const char *name)
+{
+    void *header = flash_apps_find_app(name);
+    if (!header) return;
+    save_settings();
+    end_graphics();
+    flash_apps_launch(header);
+}
+
 /* does not come back: when the program ends, atmOS starts afresh */
 void run_program(const char *name, uint8_t type)
 {

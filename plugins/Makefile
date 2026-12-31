@@ -18,8 +18,8 @@ $(OUT)/CALC.8xv: $(OBJ)/calc.bin
 $(OUT)/MENUS.8xv: $(OBJ)/menus.bin
 
 # the TI-OS menus: linked to run where atmOS's hook copies it
-MENU_OBJS := $(addprefix $(OBJ)/,menus.o rows.o draw.o)
-$(OBJ)/menus.o $(OBJ)/rows.o $(OBJ)/draw.o: $(OBJ)/%.o: menus/%.s ../src/asm/include/hook_vars.inc menus/art.inc
+MENU_OBJS := $(addprefix $(OBJ)/,menus.o rows.o draw.o header.o)
+$(OBJ)/menus.o $(OBJ)/rows.o $(OBJ)/draw.o $(OBJ)/header.o: $(OBJ)/%.o: menus/%.s ../src/asm/include/hook_vars.inc menus/art.inc
 	@mkdir -p $(OBJ)
 	$(TOOLS)as -march=ez80+full -I .. -I menus $< -o $@
 $(OBJ)/menus.bin: $(MENU_OBJS) menus/menu.ld

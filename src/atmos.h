@@ -42,6 +42,7 @@ extern const app_t files_app, notes_app, settings_app;
 
 void ui_font(int which);                 /* text() in: 0 the built-in face, else a font pack */
 void menus_setting(void);                /* tell the TI-OS hooks which menus to show */
+void run_app(const char *name);                                  /* a Flash App, likewise */
 void run_program(const char *name, uint8_t type);               /* does not come back */
 
 #endif

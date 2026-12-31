@@ -25,6 +25,35 @@ _flash_apps_find_next:
 _os_FindAppStart:
 	jp	ti.FindAppStart
 
+; bool app_next(char *name) - "name" holds the last App's (8 bytes, empty at first) and gets the
+; next one's; false when there are no more
+	.global	_app_next
+_app_next:
+	pop	de
+	ex	(sp),hl
+	push	de
+	push	iy
+	push	ix
+	push	hl
+	ld	iy,ti.flags
+	ld	de,ti.OP1
+	ld	a,ti.AppObj
+	ld	(de),a
+	inc	de
+	ld	bc,8
+	ldir
+	call	ti.FindAppUp
+	pop	de
+	pop	ix
+	pop	iy
+	ld	a,0
+	ret	c
+	ld	hl,ti.OP1 + 1
+	ld	bc,8
+	ldir
+	inc	a
+	ret
+
 _flash_apps_find_app:
 	pop	de
 	ex	(sp),hl

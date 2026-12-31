@@ -37,8 +37,10 @@ Running the installer over an installed copy offers to replace it or delete it.
 The dock stays on the home screen. Inside an app it goes when the pointer leaves it; touch the
 bottom edge to bring it back. An app is a window; its red button closes it.
 
-- **Files** runs your programs (BASIC, assembly, C, ICE; a letter jumps to names starting with
-  it). A program started here comes back to atmOS; one started from TI-OS stays in TI-OS.
+- **Files** has three tabs (click one, or press `y=`, `window` or `zoom`): your programs (BASIC,
+  assembly, C, ICE), AppVars and Apps. A program or App runs when you pick it; an AppVar shows its
+  size, where it is stored and its first bytes. A letter jumps to names starting with it. A program
+  started here comes back to atmOS; one started from TI-OS stays in TI-OS. An App does not come back.
 - **Calc** (an app plugin, `plugins/apps/calc.c`: send `CALC.8xv`) is the TI-OS home screen: TI-OS itself works out every answer. `y=` types the fraction
   bar, `math` has to-fraction, to-decimal, absolute value, cube, cube root and factorial,
   `alpha` `3` is theta, and `2nd` `alpha` locks alpha. Storing into variables is not possible.
@@ -47,7 +49,8 @@ bottom edge to bring it back. An app is a window; its red button closes it.
   clock, and, with the menu plugin, whether TI-OS shows atmOS's menus or its own. Click a line for its choices.
 
 After atmOS has run once, TI-OS shows a clock in the status bar. With the menu plugin (`MENUS.8xv`),
-the PRGM and Apps menus are also drawn in atmOS's style: each item's number, icon, name and size. On
+the PRGM and Apps menus are also drawn in atmOS's style: the whole menu sits on atmOS's dark window color, and each item
+has its number, icon, name and size. On
 OS 5.5 and later the hooks are also what lets assembly and C programs run from the PRGM menu.
 
 The installer follows TIpy-asm's, ported to C. The flash routines are CE-Programming/app_tools'

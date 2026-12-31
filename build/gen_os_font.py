@@ -69,7 +69,11 @@ def size_glyphs():
         below = [r[:8].ljust(8, ".") for r in rows[top + cap:top + cap + 2]]   # g p q y
         wide = [r for r in rows[top:top + cap + 3]]
         flat = [y for y in range(1, cap - 1) if body[y] in (body[y - 1], body[y + 1])]
-        again = min(flat or [cap // 2], key=lambda y: abs(y - cap // 2))
+        spare = [cap // 2]
+        if ch.isalpha():        # an inked row, or a lowercase letter is left short (s was)
+            flat = [y for y in flat if "#" in body[y]]
+            spare = [y for y in range(1, cap - 1) if "#" in body[y]]
+        again = min(flat or spare, key=lambda y: abs(y - cap // 2))
         body.insert(again, body[again])
         # never widened: doubling a column breaks diagonals (N came out as H). A character
         # whose ink is wider than the 8 pixels a row holds is drawn by hand instead
@@ -143,7 +147,8 @@ def main():
         left = min(r.index("#") for r in rows if "#" in r)
         right = max(r.rindex("#") for r in rows if "#" in r)
         clock.append(db(encode(right - left + 2, [r[left:].ljust(8) for r in rows])))
-    # type icons as 16 x 16 pictures of 0 (white) and 1, drawn by the same code as real icons
+    MENU_BG = [0xC7, 0x18]          # plugins/menus/rows.s: osMenu_bg
+    # type icons as 16 x 16 pictures of 0 (background) and 1, drawn by the same code as real icons
     lines += ["osTheme_icons:"]
     for _, rows in ICONS.values():
         wide = ["".join(c * 2 for c in r) for r in rows]
@@ -153,10 +158,10 @@ def main():
     lines += [db([int(c == "#") for c in r]) for r in FINANCE[1]]     # kind 6
     lines += [db([int(6 <= x <= 9 and 2 <= y <= 13 or 6 <= y <= 9 and 2 <= x <= 13)
                   for x in range(16)]) for y in range(16)]              # kind 7: Create New
-    lines += ["osTheme_iconColors:\t\t; white, then the icon's color, both 565"]
+    lines += ["osTheme_iconColors:\t\t; the background, then the icon's color, both 565"]
     for (r, g, b), _ in [*ICONS.values(), FINANCE, ((0, 110, 230), None)]:
         v = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-        lines.append(db([0xFF, 0xFF, v & 255, v >> 8]))
+        lines.append(db([*MENU_BG, v & 255, v >> 8]))
     # the colors of program and app icons, taken from the shell's own tables (files.c)
     files = (ROOT / "build/icon_colors.c").read_text()
     ti = [int(v) for v in re.findall(r"\d+", re.search(
@@ -178,7 +183,7 @@ def main():
     for ch in range(ord("0"), ord("H") + 1):
         c = ch - 48 if ch <= 57 else ch - 65 + 17 if ch >= 65 else -1
         clear = c <= 0 or 10 <= c <= 16 or c in (18, 23)
-        out += [0xFF, 0xFF] if clear else color(*dcs[c - 1])
+        out += MENU_BG if clear else color(*dcs[c - 1])
     lines.append(db(out))
     (ROOT / "src/asm/include/clock_font.inc").write_text("\n".join(clock) + "\n")
     (ROOT / "plugins/menus/art.inc").write_text("\n".join(lines) + "\n")

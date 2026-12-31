@@ -13,6 +13,8 @@
 	.include	"src/asm/include/equates.inc"
 	.include	"src/asm/include/hook_vars.inc"
 
+	.global	osMenu_rect
+	.global	osMenu_text
 	.global	_asm_osMenu_row
 	.global	_asm_osMenu_blank
 	.global	_asm_osMenu_named
@@ -27,8 +29,9 @@
 
 .equ	osMenu_white, $FFFF
 .equ	osMenu_blue, $2BDD
-.equ	osMenu_ink, $18E7
-.equ	osMenu_soft, $7BF1
+.equ	osMenu_bg, $18C7		; atmOS's window color (header.s: osHeader_navy)
+.equ	osMenu_ink, $FFDF
+.equ	osMenu_soft, $A537
 
 	.section	.text
 
@@ -88,17 +91,188 @@ osMenu_text:
 	pop	hl
 	jr	osMenu_text
 
-; a = row: an empty row, white
+; a = row: an empty row, left alone when it is one already
 _asm_osMenu_blank:
+	push	af
 	call	osMenu_rowAddress
-	ld	de, osMenu_white
+	ld	de, 4 * 640 + 6 * 2
+	add	hl, de
+	call	osMenu_isBg
+	jr	nz, osMenu_blankNow
+	ld	de, 15 * 640 + 298 * 2		; to (304, top + 19), the first of the signature
+	add	hl, de
+	ld	b, 16
+osMenu_blankLook:
+	call	osMenu_isBg
+	jr	nz, osMenu_blankNow
+	inc	hl
+	inc	hl
+	djnz	osMenu_blankLook
+	pop	af
+	ret
+osMenu_blankNow:
+	pop	af
+osMenu_fill:
+	call	osMenu_rowAddress
+	ld	de, osMenu_bg
 	ld	bc, 320
 	ld	a, osMenu_pitch
 	jp	osMenu_rect
 
-; The empty EDIT tab's line. A pixel one shade off white tells that it is still on screen.
+; Z when the pixel at hl is the background. Keeps hl.
+osMenu_isBg:
+	ld	a, (hl)
+	cp	a, osMenu_bg & $FF
+	ret	nz
+	inc	hl
+	ld	a, (hl)
+	dec	hl
+	cp	a, osMenu_bg >> 8
+	ret
+
+; A painted row carries a signature: 16 pixels at the end of its last line, each the background
+; or one step greener, spelling a 16 bit sum of what the row shows. A cursor move then repaints
+; only the two rows that changed.
+;
+; -> de = the sum for row _os_menu_loop: its place, name, size, icon and whether it is highlighted
+osMenu_hashRow:
+	ld	de, 0
+	ld	a, (_os_menu_loop)		; its place first: the OS scrolls by moving the pixels
+	inc	a
+	call	osMenu_hashByte
+	ld	hl, (_os_menu_name)
+	ld	b, 10
+	call	osMenu_hashText
+	ld	hl, _os_size_menu_buf
+	ld	b, 14
+	call	osMenu_hashText
+	ld	a, (_os_size_menu_icon)
+	call	osMenu_hashByte
+	ld	hl, _os_size_menu_art
+	ld	b, 3
+osMenu_hashArt:
+	ld	a, (hl)
+	inc	hl
+	call	osMenu_hashByte
+	djnz	osMenu_hashArt
+	ld	a, (_os_menu_sig)
+	ld	hl, _os_menu_loop
+	sub	a, (hl)
+	ld	a, 1
+	jr	z, osMenu_hashLit
+	inc	a
+osMenu_hashLit:
+	call	osMenu_hashByte
+	set	0, e				; never all background, as a blank row is
+	ret
+; the b characters (or up to a 0) at hl
+osMenu_hashText:
+	ld	a, (hl)
+	or	a, a
+	ret	z
+	inc	hl
+	call	osMenu_hashByte
+	djnz	osMenu_hashText
+	ret
+; de = de * 33 + a. Keeps hl and bc.
+osMenu_hashByte:
+	push	hl
+	ld	h, d
+	ld	l, e
+	.rept	5
+	add	hl, hl
+	.endr
+	add	hl, de
+	ld	de, 0
+	ld	e, a
+	add	hl, de
+	ex	de, hl
+	pop	hl
+	ret
+
+; de = the sum -> Z when row _os_menu_loop is signed with it, and nothing has drawn over it
+; (the OS writes its labels at the left, and repaints its names well past x = 130)
+osMenu_isThere:
+	push	de
+	ld	a, (_os_menu_loop)
+	ld	hl, _os_menu_sig
+	ld	bc, osMenu_bg
+	cp	a, (hl)
+	jr	nz, osMenu_behind
+	ld	bc, osMenu_blue
+osMenu_behind:
+	call	osMenu_rowAddress
+	ld	de, 640 + 130 * 2
+	add	hl, de
+	call	osMenu_isColour
+	jr	nz, osMenu_notThere
+	ld	de, 3 * 640 - 124 * 2		; (6, top + 4)
+	add	hl, de
+	call	osMenu_isColour
+	jr	nz, osMenu_notThere
+	ld	de, -2 * 640 + 8 * 2		; (14, top + 2): where the OS puts its arrows
+	add	hl, de
+	call	osMenu_isColour
+	jr	nz, osMenu_notThere
+	ld	de, 17 * 640 + 290 * 2		; (304, top + 19)
+	add	hl, de
+	pop	de
+	ld	b, 16
+osMenu_compareBit:
+	call	osMenu_bitColour		; c = the low byte wanted
+	ld	a, (hl)
+	cp	a, c
+	ret	nz
+	inc	hl
+	ld	a, (hl)
+	cp	a, osMenu_bg >> 8
+	ret	nz
+	inc	hl
+	djnz	osMenu_compareBit
+	xor	a, a
+	ret
+osMenu_notThere:
+	pop	de
+	ret
+; Z when the pixel at hl is bc. Keeps hl.
+osMenu_isColour:
+	ld	a, (hl)
+	cp	a, c
+	ret	nz
+	inc	hl
+	ld	a, (hl)
+	dec	hl
+	cp	a, b
+	ret
+; shifts the next bit out of de -> c = the low byte of its pixel
+osMenu_bitColour:
+	ld	c, osMenu_bg & $FF
+	sla	e
+	rl	d
+	ret	nc
+	ld	c, (osMenu_bg & $FF) | $20
+	ret
+; signs row _os_menu_loop with the sum in de
+osMenu_signRow:
+	push	de
+	ld	a, (_os_menu_loop)
+	call	osMenu_rowAddress
+	ld	de, 19 * 640 + 304 * 2
+	add	hl, de
+	pop	de
+	ld	b, 16
+osMenu_signBit:
+	call	osMenu_bitColour
+	ld	(hl), c
+	inc	hl
+	ld	(hl), osMenu_bg >> 8
+	inc	hl
+	djnz	osMenu_signBit
+	ret
+
+; The empty EDIT tab's line. A pixel one shade off the background tells that it is still on screen.
 .equ	osMenu_emptyMark, osMenu_vram + (osMenu_top + 10) * 640 + 2
-.equ	osMenu_offWhite, $FFDF
+.equ	osMenu_offBg, $18C8
 
 _asm_osMenu_sayEmpty:
 	push	ix
@@ -108,18 +282,18 @@ _asm_osMenu_sayEmpty:
 	call	osMenu_text
 	pop	ix
 	ld	hl, osMenu_emptyMark
-	ld	(hl), osMenu_offWhite & $FF
+	ld	(hl), osMenu_offBg & $FF
 	inc	hl
-	ld	(hl), osMenu_offWhite >> 8
+	ld	(hl), osMenu_offBg >> 8
 	ret
 ; Z when it is on screen
 _asm_osMenu_saidEmpty:
 	ld	hl, (osMenu_emptyMark)
 	ld	a, l
-	cp	a, osMenu_offWhite & $FF
+	cp	a, osMenu_offBg & $FF
 	ret	nz
 	ld	a, h
-	cp	a, osMenu_offWhite >> 8
+	cp	a, osMenu_offBg >> 8
 	ret
 osMenu_empty:
 	db	"No programs yet to edit", 0
@@ -135,7 +309,19 @@ _asm_osMenu_named:
 	push	ix
 	ld	(_os_menu_loop), a
 	ld	(_os_menu_name), hl
-	call	_asm_osMenu_blank
+	call	osMenu_hashRow			; de = what this row will say
+	push	de
+	call	osMenu_isThere			; Z: it says so already
+	pop	de
+	jr	nz, osMenu_paint
+	pop	ix
+	ret
+osMenu_paint:
+	push	de
+	ld	a, (_os_menu_loop)
+	call	osMenu_fill
+	pop	de
+	call	osMenu_signRow
 	ld	a, (_os_menu_loop)
 	ld	ix, osMenu_plain
 	ld	hl, _os_menu_sig		; the highlighted row
@@ -241,6 +427,6 @@ osMenu_unmarked:
 
 ; text colour, then what is behind it
 osMenu_plain:
-	dw	osMenu_ink, osMenu_white
+	dw	osMenu_ink, osMenu_bg
 osMenu_chosen:
 	dw	osMenu_white, osMenu_blue

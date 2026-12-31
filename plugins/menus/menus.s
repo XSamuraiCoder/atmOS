@@ -13,6 +13,7 @@
 	.assume	adl=1
 	.include	"src/asm/include/equates.inc"
 	.include	"src/asm/include/hook_vars.inc"
+	.extern	_asm_osHeader_draw
 	.extern	_asm_osMenu_row
 	.extern	_asm_osMenu_blank
 	.extern	_asm_osMenu_named
@@ -36,6 +37,16 @@ osSizeMenu_appsMenu:
 	jr	nz, osSizeMenu_appsDraw
 	jr	osSizeMenu_pass
 osSizeMenu_appsDraw:
+	ld	hl, ($D40000 + 45 * 640 + 2 * 1)	; the OS's title box?
+	call	osSizeMenu_isBlack
+	jr	z, osSizeMenu_appsTitle
+	ld	a, ($D40000 + 30 * 640)		; ours, then?
+	cp	a, $CB
+	jr	z, osSizeMenu_appsList
+osSizeMenu_appsTitle:
+	ld	a, 3
+	call	_asm_osHeader_draw
+osSizeMenu_appsList:
 	call	osSizeMenu_drawApps
 	jr	osSizeMenu_pass
 
@@ -52,10 +63,22 @@ osSizeMenu_execMenu:
 	inc	c
 	ld	hl, ($D40000 + 38 * 640 + 2 * 121)
 	call	osSizeMenu_isBlack
+	jr	z, osSizeMenu_haveTab
+	; no box: our own strip is up, and its corner pixel says which tab
+	ld	a, ($D40000 + 30 * 640 + 1)
+	cp	a, $18
 	jr	nz, osSizeMenu_notExec
+	ld	a, ($D40000 + 30 * 640)
+	sub	a, $C8
+	cp	a, 3
+	jr	nc, osSizeMenu_notExec
+	ld	(_os_menu_tab), a
+	jr	osSizeMenu_tabKnown
 osSizeMenu_haveTab:
 	ld	a, c
 	ld	(_os_menu_tab), a
+	call	_asm_osHeader_draw
+osSizeMenu_tabKnown:
 	call	osSizeMenu_drawSelected
 	jr	osSizeMenu_pass
 ; Z when the 16 bit pixel in hl (low bytes) is black
@@ -309,10 +332,18 @@ osSizeMenu_blankBelow:
 osSizeMenu_noRow:
 	call	osSizeMenu_noSel
 	ld	a, (_os_menu_tab)
-	cp	a, 1
-	ret	nz
+	cp	a, 2
+	ret	z
+	or	a, a
+	jr	z, osSizeMenu_noRowExec
 	call	_asm_osMenu_saidEmpty		; Z: already on screen
 	ret	z
+	jr	osSizeMenu_anyLook
+osSizeMenu_noRowExec:				; still the OS's white there?
+	ld	a, ($D40000 + 60 * 640 + 2 * 2 + 1)
+	inc	a
+	ret	nz
+osSizeMenu_anyLook:
 	ld	hl, ti.OP1
 	ld	de, _os_menu_op1
 	ld	bc, 11
@@ -337,7 +368,9 @@ osSizeMenu_clearRows:
 	ld	hl, _os_menu_loop
 	dec	(hl)
 	jp	p, osSizeMenu_clearRows
-	call	_asm_osMenu_sayEmpty
+	ld	a, (_os_menu_tab)
+	or	a, a
+	call	nz, _asm_osMenu_sayEmpty
 osSizeMenu_anyDone:
 	ld	hl, _os_menu_op1
 	ld	de, ti.OP1
