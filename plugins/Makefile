@@ -1,4 +1,4 @@
-# The plugins: each source here becomes ../bin/plugins/NAME.8xv
+# The plugins: apps/, themes/ and fonts/ become ../bin/plugins/NAME.8xv
 CEDEV := $(shell cedev-config --prefix)
 TOOLS := $(CEDEV)/binutils/bin/z80-none-elf-
 OUT := ../bin/plugins
@@ -7,6 +7,9 @@ OBJ := ../obj/plugins
 LIBS := $(addprefix $(CEDEV)/lib/,crt/libcrt.a ce/libce.a softfloat/libsoftfloat.a libc/libc_os.a libc/libc.a)
 CFLAGS := -S -Oz -Wall -Wextra -nostdinc -isystem $(CEDEV)/include -I../src -D__TICE__=1 \
           -fno-autolink -fno-addrsig -ffunction-sections -fdata-sections -mllvm -z80-gas-style
+
+vpath %.c apps
+vpath %.s themes
 
 all: $(addprefix $(OUT)/,CALC.8xv SUNSET.8xv OCEAN.8xv FOREST.8xv \
      SANSERIF.8xv FREDOKA.8xv GROTESK.8xv BUNGEE.8xv)
@@ -21,7 +24,7 @@ $(OUT)/SANSERIF.8xv $(OUT)/FREDOKA.8xv $(OUT)/GROTESK.8xv $(OUT)/BUNGEE.8xv: $(O
 	cp $< $@
 
 fonts:
-	../tools/make_fonts.py
+	../build/make_fonts.py
 
 $(OUT)/%.8xv:
 	@mkdir -p $(OUT)

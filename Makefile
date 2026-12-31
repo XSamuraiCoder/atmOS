@@ -4,7 +4,7 @@
 
 NAME = atmOS
 DESCRIPTION = "atmOS 2"
-ICON = icon.png
+ICON = build/icon.png
 APPLICATION = YES
 APPLICATION_DESCRIPTION = "atmOS 2"
 BINDIR = bin
@@ -36,7 +36,7 @@ plugins:
 
 # everything to hand out, in bin/atmOS2.zip
 release: all clibs plugins
-	$(Q)python3 tools/make_release.py
+	$(Q)python3 build/make_release.py
 
 $(CLIBS):
 	curl -fL --create-dirs -o $@ $(CLIBS_URL)

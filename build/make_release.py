@@ -8,7 +8,8 @@ FONTS = ("SANSERIF", "FREDOKA", "GROTESK", "BUNGEE")
 
 
 def files():
-    for name in ("readme.txt", "LICENSE", "THIRD_PARTY_NOTICES.txt"):
+    yield "readme.txt", ROOT / "build/readme.txt"
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.txt"):
         yield name, ROOT / name
     for path in [ROOT / "bin/clibs.8xg", ROOT / "bin/ATMOS.8xp", *ROOT.glob("bin/atmOS.*.8xv")]:
         yield f"install/{path.name}", path

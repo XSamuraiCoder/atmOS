@@ -84,7 +84,7 @@ void sky_colors(void)
                                 (uint8_t)(a.b + ((int)b.b - a.b) * f / (GRAD_N - 1)) });
     }
     for (i = 0; i < 9; i++) set(22 + i, art[i]);
-    {   /* 31 .. 41, the icons' shades (tools/gen_icons.py) */
+    {   /* 31 .. 41, the icons' shades (build/gen_icons.py) */
         static const rgb_t shade[] = {
             { 38, 104, 214 }, { 98, 176, 255 }, { 176, 214, 255 }, { 66, 72, 96 },
             { 104, 112, 142 }, { 196, 236, 196 }, { 255, 150, 56 }, { 214, 220, 232 },

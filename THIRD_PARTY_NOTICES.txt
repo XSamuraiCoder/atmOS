@@ -7,14 +7,14 @@ Cesium, by Matt "MateoConLechuga" Waltz
     The way atmOS reopens itself, and how the installer replaces an installed app.
 
 Pixel Operator font, by Jayvee Enaguas (CC0 1.0)
-    See tools/fonts/PixelOperator-LICENSE.txt.
+    See build/fonts/PixelOperator-LICENSE.txt.
 
 Open Sans, Fredoka, Space Grotesk and Bungee fonts (SIL Open Font License 1.1)
     The font packs in plugins/fonts are bitmap renderings of them; each license and copyright
     notice is beside its pack.
 
 TI icon palette data
-    The palette in tools/icon_colors.c is derived from the fixed icon palette used by convimg.
+    The palette in build/icon_colors.c is derived from the fixed icon palette used by convimg.
     It and the Cesium parts are under this license:
 
 Copyright 2017-2026 Matt "MateoConLechuga" Waltz

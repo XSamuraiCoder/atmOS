@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes icon.png, atmOS's 16 x 16 Flash App icon: sunrise over the edge of a planet."""
+"""Writes build/icon.png, atmOS's 16 x 16 Flash App icon: sunrise over the edge of a planet."""
 import pathlib
 from PIL import Image
 
@@ -21,7 +21,7 @@ def main():
             if d <= 16.6 ** 2:
                 color = (0, 0, 0) if d <= 15.6 ** 2 else (255, 255, 255)
             icon.putpixel((x, y), color)
-    icon.save(pathlib.Path(__file__).resolve().parent.parent / "icon.png")
+    icon.save(pathlib.Path(__file__).resolve().parent / "icon.png")
 
 
 if __name__ == "__main__":

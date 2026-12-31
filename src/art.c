@@ -92,7 +92,7 @@ void art_cursor(int kind, int x, int y)
     picture(cursor_art[kind], 16, x - hot_spot[kind][0], y - hot_spot[kind][1], INK, WHITE);
 }
 
-/* The dock's icons: 24 x 24 sprites, made by tools/gen_icons.py */
+/* The dock's icons: 24 x 24 sprites, made by build/gen_icons.py */
 #include "icons.inc"
 
 bool art_icon(const char *name, int x, int y)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes src/font.inc, the shell's face, from Pixel Operator (CC0, tools/fonts).
+"""Writes src/font.inc, the shell's face, from Pixel Operator (CC0, build/fonts).
 
 Pixel Operator is drawn on a 16 px grid, so at that size its pixels come out exactly as
 designed. Needs Pillow, and CEdev's convfont on PATH.
@@ -20,7 +20,7 @@ DRAWN = {
 
 def render():
     """{code: (width, rows)} with all glyphs cut to the same rows."""
-    font = ImageFont.truetype(str(ROOT / "tools/fonts/PixelOperator.ttf"), 16)
+    font = ImageFont.truetype(str(ROOT / "build/fonts/PixelOperator.ttf"), 16)
     cells = {}
     for cp in range(32, 130):
         ch = chr(cp) if cp in CODES else " "

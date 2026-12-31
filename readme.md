@@ -39,7 +39,7 @@ bottom edge to bring it back.
 
 - **Files** runs your programs (BASIC, assembly, C, ICE; a letter jumps to names starting with
   it). A program started here comes back to atmOS; one started from TI-OS stays in TI-OS.
-- **Calc** (an app plugin, `plugins/calc.c`: send `CALC.8xv`) is the TI-OS home screen: TI-OS itself works out every answer. `y=` types the fraction
+- **Calc** (an app plugin, `plugins/apps/calc.c`: send `CALC.8xv`) is the TI-OS home screen: TI-OS itself works out every answer. `y=` types the fraction
   bar, `math` has to-fraction, to-decimal, absolute value, cube, cube root and factorial,
   `alpha` `3` is theta, and `2nd` `alpha` locks alpha. Storing into variables is not possible.
 - **Notes** is one pad, saved as you type.
@@ -64,8 +64,8 @@ A plugin begins `ATP`, a kind letter, and a 9 byte name; up to four of each kind
 
 | Kind | After the name | Example |
 | --- | --- | --- |
-| `T` theme | 10 RGB colors; picked in Settings under Colors | `plugins/sunset.s` |
-| `A` app | code loaded at `0xD30100`, in free RAM; gets a table of drawing calls (`src/atmos_plugin.h`) | `plugins/calc.c` |
+| `T` theme | 10 RGB colors; picked in Settings under Colors | `plugins/themes/sunset.s` |
+| `A` app | code loaded at `0xD30100`, in free RAM; gets a table of drawing calls (`src/atmos_plugin.h`) | `plugins/apps/calc.c` |
 | `H` hook | position-independent code, run whenever TI-OS polls for a key | |
 
 Fonts are ordinary `fontlibc` font packs (`FONTPACK` AppVars), picked in Settings under Font. Make
@@ -77,6 +77,15 @@ the built-in font.
 An app plugin cannot call the CE libraries directly. A hook gets `a` and `b` as TI-OS passes them
 to a GetCSC hook, may change any register but `iy` and `sp`, and keeps running after atmOS closes,
 so a broken one can crash the calculator.
+
+## Layout
+
+| Folder | Holds |
+| --- | --- |
+| `src/`, `installer/` | the app and its installer |
+| `plugins/` | `apps/`, `themes/` and `fonts/`, and how they are built |
+| `build/` | the release's `readme.txt` and packer, the app icon, and the asset generators |
+| `screenshots/` | the pictures above |
 
 ## License
 
